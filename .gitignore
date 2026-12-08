@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------
+# Project rules for Group 8 (Duplicate Question Finder)
+# ---------------------------------------------------------------
+# Kaggle data must NEVER be committed. Keep only the empty-folder marker.
+data/*
+!data/.gitkeep
+
+# Our SQLite database files (rebuilt by the import script)
+*.db
+*.sqlite
+*.sqlite3
