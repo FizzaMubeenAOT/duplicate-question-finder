@@ -46,3 +46,14 @@ Every time we use AI help, we add an entry here.
   my 0.333, password 0.429. "pizza pasta" gave {} with no crash. Then I tried
   "How to reset my laptop password?": how, to and laptop were skipped (unknown words),
   and reset, my, password got 0.215, 0.167, 0.215 because TF is now 1/6.
+
+## 2026-12-17 — Rabbania — ranker step 1: cosine_similarity
+- What we asked AI: Write vector_length() and cosine_similarity() in src/ranker.py, explain them
+  line by line, test them on a tiny example, edge cases and the real Quora IDF, and start
+  docs/explain_ranker.md.
+- Files changed: src/ranker.py, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran the check command. "reset my password" vs "change my password"
+  gave 0.544, a question vs itself gave 1.0, and vs an empty vector gave 0.0 (no crash).
+  Then I tried "change my router": I guessed lower, and got 0.185 (only "my" is shared).
+  "reset password" gave 0.877 (higher, both heavy words shared).
