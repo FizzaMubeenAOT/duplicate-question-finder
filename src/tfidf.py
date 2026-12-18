@@ -9,7 +9,9 @@ Written by hand in plain Python. No scikit-learn.
 Code will be added step by step.
 """
 
+import math
 import re
+from collections import Counter
 
 # A "word" is one or more small letters (a-z) or digits (0-9) next to each other.
 # Anything else (spaces, punctuation like ! ? , ') separates words.
@@ -31,3 +33,27 @@ def tokenise(text):
     no_apostrophes = small_letters.replace("'", "").replace("’", "")
     words = WORD_PATTERN.findall(no_apostrophes)
     return words
+
+
+# compute_idf(all_token_lists)
+# In:  a list with one word list per question (each word list comes from tokenise).
+# Out: a dictionary {word: IDF weight}. A rare word gets a HIGH weight,
+#      a word found in almost every question gets a LOW weight (but never below 1).
+#      An empty list of questions gives back an empty dictionary {}.
+# Formula: IDF = log( (1 + number of questions) / (1 + questions that have the word) ) + 1
+# Example: compute_idf([['reset', 'my', 'password'], ['reset', 'my', 'router']])
+#          -> {'reset': 1.0, 'my': 1.0, 'password': 1.405..., 'router': 1.405...}
+def compute_idf(all_token_lists):
+    total_questions = len(all_token_lists)
+
+    # Document frequency: in how many questions does each word appear?
+    # We use set() so a word is counted only ONCE per question,
+    # even if that question repeats it ("password password" counts as 1).
+    document_frequency = Counter()
+    for tokens in all_token_lists:
+        document_frequency.update(set(tokens))
+
+    idf = {}
+    for word, count in document_frequency.items():
+        idf[word] = math.log((1 + total_questions) / (1 + count)) + 1
+    return idf

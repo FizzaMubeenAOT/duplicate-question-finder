@@ -15,7 +15,7 @@ It is written by hand in plain Python (`re`, `math`, `collections`). No scikit-l
 | Function | In | Out |
 |---|---|---|
 | `tokenise(text)` | a question | a list of small-letter words |
-| `compute_idf(...)` | *(coming next)* | |
+| `compute_idf(all_token_lists)` | the word lists of all questions | `{word: IDF weight}` |
 | `term_frequency(...)` | *(coming later)* | |
 | `tfidf_vector(...)` | *(coming later)* | |
 
@@ -74,3 +74,81 @@ You should see:
 []
 []
 ```
+
+---
+
+## Step 2: `compute_idf(all_token_lists)`
+
+### What it does
+Gives every word a weight that says **how rare** it is in the whole dataset.
+IDF means "inverse document frequency". A "document" here is one question.
+
+- A word in **almost every** question ("the", "what", "is") tells us little, so it gets a **low** weight.
+- A word in **only a few** questions ("router", "reset") tells us a lot, so it gets a **high** weight.
+
+### The formula
+```
+IDF(word) = log( (1 + number of questions) / (1 + questions that have the word) ) + 1
+```
+- `log` is the natural logarithm (`math.log`). It squeezes big numbers into small ones,
+  so a word that is 1000 times rarer does not get a weight 1000 times bigger.
+- The first two `+ 1`s mean we never divide by zero.
+- The last `+ 1` means even a word that is in **every** question still has weight 1, not 0.
+
+### How it works
+1. Count the questions: `total_questions`.
+2. **Document frequency**: for each question, take its **set** of words (each word once),
+   and add 1 to each word's count. So `"password password"` adds only 1 for "password".
+3. For each word, put its count into the formula.
+
+### Worked example (3 tiny questions)
+
+| Question | Words after `tokenise` |
+|---|---|
+| Q1 | `['reset', 'my', 'password']` |
+| Q2 | `['change', 'my', 'password']` |
+| Q3 | `['reset', 'my', 'router']` |
+
+`total_questions = 3`
+
+| Word | In how many questions | Calculation | IDF |
+|---|---|---|---|
+| my | 3 | log(4 / 4) + 1 = 0 + 1 | **1.00** (in every question, so the lowest) |
+| reset | 2 | log(4 / 3) + 1 = 0.288 + 1 | **1.29** |
+| password | 2 | log(4 / 3) + 1 | **1.29** |
+| change | 1 | log(4 / 2) + 1 = 0.693 + 1 | **1.69** (rarest, so the highest) |
+| router | 1 | log(4 / 2) + 1 | **1.69** |
+
+### Real numbers from our Quora dataset
+537,366 different questions, 87,409 different words. It took about 3 seconds.
+
+| Word | IDF |
+|---|---|
+| the | 1.97 (the most common word, so the lowest weight) |
+| how | 2.40 |
+| my | 3.62 |
+| change | 6.05 |
+| password | 7.38 |
+| reset | 8.33 |
+| router | 8.56 |
+
+### Edge cases (never crash)
+
+| Input | Output | Why |
+|---|---|---|
+| `[]` (no questions) | `{}` | nothing to count |
+| `[[], []]` (questions with no words) | `{}` | no words to count |
+| `[['password', 'password'], ['router']]` | both weights 1.41 | "password" is counted once per question |
+
+A word that is **not** in the dictionary (a word we never saw) is handled in the next step,
+`tfidf_vector`, so the app does not crash on new words.
+
+### Check it yourself
+```powershell
+.venv\Scripts\python.exe -c "from src.tfidf import tokenise, compute_idf; qs = [tokenise('reset my password'), tokenise('change my password'), tokenise('reset my router')]; print(compute_idf(qs))"
+```
+You should see (numbers shortened here):
+```
+{'reset': 1.287..., 'my': 1.0, 'password': 1.287..., 'change': 1.693..., 'router': 1.693...}
+```
+The order of the words may be different. That is fine.

@@ -18,3 +18,13 @@ Every time we use AI help, we add an entry here.
 - How we verified: Ran the check command in VS Code. tokenise("Reset my Password!")
   printed ['reset', 'my', 'password']. Only spaces and "?!?" both gave [] with no crash.
   I also tried "How do I LEARN Python?" and got ['how', 'do', 'i', 'learn', 'python'].
+
+## 2026-12-17 — Rabbania — tfidf step 2: compute_idf
+- What we asked AI: Write compute_idf() in src/tfidf.py, explain it line by line, test it on a tiny
+  example and on the real Quora data, and add step 2 to docs/explain_tfidf.md.
+- Files changed: src/tfidf.py, docs/explain_tfidf.md, AI_USE.md
+
+- How we verified: Ran the check command in VS Code with "reset my password",
+  "change my password" and "reset my router". "my" got 1.0 (in every question),
+  "change" and "router" got 1.69 (the rarest). Then I added "forgot my password"
+  as a 4th question: "password" went down to 1.22 and "reset" went up to 1.51.
