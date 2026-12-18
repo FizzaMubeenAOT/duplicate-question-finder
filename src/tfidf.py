@@ -57,3 +57,23 @@ def compute_idf(all_token_lists):
     for word, count in document_frequency.items():
         idf[word] = math.log((1 + total_questions) / (1 + count)) + 1
     return idf
+
+
+# term_frequency(tokens)
+# In:  the word list of ONE question (from tokenise).
+# Out: a dictionary {word: TF}, where TF = (times the word appears) / (total words).
+#      So all the TF values of one question add up to 1.
+#      An empty word list gives back an empty dictionary {}.
+# Example: term_frequency(['reset', 'my', 'password'])
+#          -> {'reset': 0.333..., 'my': 0.333..., 'password': 0.333...}
+def term_frequency(tokens):
+    total_words = len(tokens)
+    if total_words == 0:
+        return {}
+
+    word_counts = Counter(tokens)
+
+    tf = {}
+    for word, count in word_counts.items():
+        tf[word] = count / total_words
+    return tf

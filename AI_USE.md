@@ -28,3 +28,12 @@ Every time we use AI help, we add an entry here.
   "change my password" and "reset my router". "my" got 1.0 (in every question),
   "change" and "router" got 1.69 (the rarest). Then I added "forgot my password"
   as a 4th question: "password" went down to 1.22 and "reset" went up to 1.51.
+
+## 2026-12-17 — Rabbania — tfidf step 3: term_frequency
+- What we asked AI: Write term_frequency() in src/tfidf.py, explain it line by line, test it on
+  examples and edge cases, and add step 3 to docs/explain_tfidf.md.
+- Files changed: src/tfidf.py, docs/explain_tfidf.md, AI_USE.md
+
+- How we verified: Ran the check command. "reset my password" gave 0.333 for each word.
+  Then I tried "help help help me": I guessed help = 3/4 = 0.75 and me = 0.25, and the
+  output matched. "?!?" gave {} with no crash.

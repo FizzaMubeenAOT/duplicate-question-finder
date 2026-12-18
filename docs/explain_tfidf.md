@@ -16,7 +16,7 @@ It is written by hand in plain Python (`re`, `math`, `collections`). No scikit-l
 |---|---|---|
 | `tokenise(text)` | a question | a list of small-letter words |
 | `compute_idf(all_token_lists)` | the word lists of all questions | `{word: IDF weight}` |
-| `term_frequency(...)` | *(coming later)* | |
+| `term_frequency(tokens)` | the word list of one question | `{word: TF}` |
 | `tfidf_vector(...)` | *(coming later)* | |
 
 ---
@@ -152,3 +152,73 @@ You should see (numbers shortened here):
 {'reset': 1.287..., 'my': 1.0, 'password': 1.287..., 'change': 1.693..., 'router': 1.693...}
 ```
 The order of the words may be different. That is fine.
+
+---
+
+## Step 3: `term_frequency(tokens)`
+
+### What it does
+Says how important each word is **inside one question**.
+TF means "term frequency". A word that is repeated takes up more of the question,
+so it gets a bigger TF.
+
+### The formula
+```
+TF(word) = (times the word appears in this question) / (total words in this question)
+```
+All the TF values of one question add up to **1**.
+
+Why divide by the total? So long and short questions are fair. One "password" in a
+3-word question (TF 0.33) matters more than one "password" in a 20-word question (TF 0.05).
+
+### How it works
+1. Count the words in the question: `total_words`.
+2. If there are **no** words, give back `{}` straight away (so we never divide by zero).
+3. `Counter(tokens)` counts how many times each word appears.
+4. Divide each count by `total_words`.
+
+### Worked example 1
+Input: `['reset', 'my', 'password']`, so `total_words = 3`
+
+| Word | Count | TF |
+|---|---|---|
+| reset | 1 | 1 / 3 = **0.333** |
+| my | 1 | 1 / 3 = **0.333** |
+| password | 1 | 1 / 3 = **0.333** |
+
+### Worked example 2 (repeated words)
+Input: `"my password my password reset"`, so `total_words = 5`
+
+| Word | Count | TF |
+|---|---|---|
+| my | 2 | 2 / 5 = **0.4** |
+| password | 2 | 2 / 5 = **0.4** |
+| reset | 1 | 1 / 5 = **0.2** |
+
+Total = 0.4 + 0.4 + 0.2 = **1.0**
+
+### TF vs IDF (easy to mix up)
+
+| | TF | IDF |
+|---|---|---|
+| Looks at | **one** question | **all** questions |
+| Question it answers | "How much of THIS question is this word?" | "How rare is this word in the dataset?" |
+| Function | `term_frequency` | `compute_idf` |
+
+### Edge cases (never crash)
+
+| Input | Output | Why |
+|---|---|---|
+| `[]` (empty, only spaces, or only punctuation) | `{}` | no words, so we stop before dividing by zero |
+| `['hi']` (one short word) | `{'hi': 1.0}` | the only word is the whole question |
+
+### Check it yourself
+```powershell
+.venv\Scripts\python.exe -c "from src.tfidf import tokenise, term_frequency; print(term_frequency(tokenise('reset my password'))); print(term_frequency(tokenise('my password my password reset'))); print(term_frequency(tokenise('?!?')))"
+```
+You should see:
+```
+{'reset': 0.3333333333333333, 'my': 0.3333333333333333, 'password': 0.3333333333333333}
+{'my': 0.4, 'password': 0.4, 'reset': 0.2}
+{}
+```
