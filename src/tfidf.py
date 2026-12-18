@@ -77,3 +77,23 @@ def term_frequency(tokens):
     for word, count in word_counts.items():
         tf[word] = count / total_words
     return tf
+
+
+# tfidf_vector(tokens, idf)
+# In:  the word list of ONE question (from tokenise), and the IDF dictionary
+#      for the whole dataset (from compute_idf).
+# Out: a dictionary {word: TF-IDF weight}, where TF-IDF = TF x IDF.
+#      Words that are NOT in the IDF dictionary (words we have never seen)
+#      are skipped, so they never cause a crash.
+#      If no word is known (or there are no words), it gives back {}.
+# Example: with idf = {'reset': 1.29, 'my': 1.0, 'password': 1.29}
+#          tfidf_vector(['reset', 'my', 'password'], idf)
+#          -> {'reset': 0.43, 'my': 0.333..., 'password': 0.43}
+def tfidf_vector(tokens, idf):
+    tf = term_frequency(tokens)
+
+    vector = {}
+    for word, tf_value in tf.items():
+        if word in idf:
+            vector[word] = tf_value * idf[word]
+    return vector

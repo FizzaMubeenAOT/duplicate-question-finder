@@ -37,3 +37,12 @@ Every time we use AI help, we add an entry here.
 - How we verified: Ran the check command. "reset my password" gave 0.333 for each word.
   Then I tried "help help help me": I guessed help = 3/4 = 0.75 and me = 0.25, and the
   output matched. "?!?" gave {} with no crash.
+
+## 2026-12-17 — Rabbania — tfidf step 4: tfidf_vector
+- What we asked AI: Write tfidf_vector() in src/tfidf.py (TF x IDF, skipping unknown words),
+  explain it line by line, test it on examples and edge cases, and add step 4 to docs/explain_tfidf.md.
+- Files changed: src/tfidf.py, docs/explain_tfidf.md, AI_USE.md
+- How we verified: Ran the check command. "reset my password" gave reset 0.429,
+  my 0.333, password 0.429. "pizza pasta" gave {} with no crash. Then I tried
+  "How to reset my laptop password?": how, to and laptop were skipped (unknown words),
+  and reset, my, password got 0.215, 0.167, 0.215 because TF is now 1/6.

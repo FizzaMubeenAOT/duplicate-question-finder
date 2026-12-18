@@ -17,7 +17,7 @@ It is written by hand in plain Python (`re`, `math`, `collections`). No scikit-l
 | `tokenise(text)` | a question | a list of small-letter words |
 | `compute_idf(all_token_lists)` | the word lists of all questions | `{word: IDF weight}` |
 | `term_frequency(tokens)` | the word list of one question | `{word: TF}` |
-| `tfidf_vector(...)` | *(coming later)* | |
+| `tfidf_vector(tokens, idf)` | one question's words + the IDF dictionary | `{word: TF-IDF weight}` |
 
 ---
 
@@ -220,5 +220,85 @@ You should see:
 ```
 {'reset': 0.3333333333333333, 'my': 0.3333333333333333, 'password': 0.3333333333333333}
 {'my': 0.4, 'password': 0.4, 'reset': 0.2}
+{}
+```
+
+---
+
+## Step 4: `tfidf_vector(tokens, idf)`
+
+### What it does
+Puts TF and IDF together. For each word in **one** question:
+```
+TF-IDF(word) = TF(word) x IDF(word)
+```
+- **TF** asks: how much of THIS question is the word?
+- **IDF** asks: how rare is the word in the whole dataset?
+- **TF-IDF** is high only when the word is **both** important in this question **and** rare.
+
+The result is called a **vector**: a dictionary of words and their weights.
+`ranker.py` will compare two vectors to score two questions.
+
+### How it works
+1. Get the TF of every word with `term_frequency(tokens)`.
+2. For each word, check: **is it in the IDF dictionary?**
+   - **Yes:** multiply TF x IDF and keep it.
+   - **No** (a word we have never seen): **skip it.** This is how we never crash on unknown words.
+3. Give back the dictionary.
+
+### Worked example (same 3 tiny questions as Step 2)
+IDF: `my = 1.00`, `reset = 1.29`, `password = 1.29`, `change = 1.69`, `router = 1.69`
+
+Question: `"reset my password"`
+
+| Word | TF | IDF | TF-IDF = TF x IDF |
+|---|---|---|---|
+| reset | 1/3 = 0.333 | 1.29 | **0.429** |
+| my | 1/3 = 0.333 | 1.00 | **0.333** |
+| password | 1/3 = 0.333 | 1.29 | **0.429** |
+
+"my" gets the lowest weight because it is in every question.
+
+### Worked example with an unknown word
+Question: `"reset my wifi password"`. "wifi" is **not** in the IDF dictionary.
+
+| Word | TF | In IDF? | TF-IDF |
+|---|---|---|---|
+| reset | 1/4 = 0.25 | yes (1.29) | **0.322** |
+| my | 1/4 = 0.25 | yes (1.00) | **0.25** |
+| wifi | 1/4 = 0.25 | **no** | *skipped* |
+| password | 1/4 = 0.25 | yes (1.29) | **0.322** |
+
+Note: TF still divides by **4** words, because "wifi" really is part of the question.
+We only leave it out of the final vector, because we have no IDF weight for it.
+
+### Real numbers from our Quora dataset
+Question: `"reset my password"` (TF = 1/3 for each word)
+
+| Word | IDF (real) | TF-IDF |
+|---|---|---|
+| reset | 8.33 | **2.78** |
+| my | 3.62 | **1.21** |
+| password | 7.38 | **2.46** |
+
+### Edge cases (never crash)
+
+| Input | Output | Why |
+|---|---|---|
+| only unknown words (`"pizza pasta"` with the tiny IDF) | `{}` | every word is skipped |
+| no words (`""`, `"   "`, `"?!?"`) | `{}` | TF is already `{}` |
+| empty IDF dictionary `{}` | `{}` | no word is known |
+
+When the vector is `{}`, the app will show a friendly message like
+"None of these words are in our dataset. Please try other words."
+
+### Check it yourself
+```powershell
+.venv\Scripts\python.exe -c "from src.tfidf import tokenise, compute_idf, tfidf_vector; idf = compute_idf([tokenise('reset my password'), tokenise('change my password'), tokenise('reset my router')]); print(tfidf_vector(tokenise('reset my password'), idf)); print(tfidf_vector(tokenise('reset my wifi password'), idf)); print(tfidf_vector(tokenise('pizza pasta'), idf))"
+```
+You should see:
+```
+{'reset': 0.42922735748392693, 'my': 0.3333333333333333, 'password': 0.42922735748392693}
+{'reset': 0.3219205181129452, 'my': 0.25, 'password': 0.3219205181129452}
 {}
 ```
