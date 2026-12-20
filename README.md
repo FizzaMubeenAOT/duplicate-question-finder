@@ -25,4 +25,37 @@ CIC-401 NLP Assignment (Group 8) – Duplicate Question Finder using character t
 **How to get it:** sign in to Kaggle, open the URL above, click **Download**, unzip,
 and put `questions.csv` in the `data/` folder. The data is never committed to Git.
 
-The exact import command will be added here when the import script is ready.
+## Import the data
+
+From the project folder, with the virtual environment active:
+
+```
+python -m src.import_data
+```
+
+This reads `data/questions.csv`, keeps 60 labelled pairs aside as unseen test cases,
+collects up to 50,000 single questions, and saves everything in `data/questions.db` (SQLite).
+It takes about 15 seconds and prints this report:
+
+| Count | Value |
+|---|---|
+| Pairs read from CSV | 404,351 |
+| Pairs kept aside (holdout, unseen test cases) | 60 (30 duplicate, 30 not) |
+| Pairs left for the index | 403,866 |
+| Question slots read (2 per pair, until the limit) | 53,821 |
+| **Questions accepted** | **50,000** |
+| Skipped: blank | 0 |
+| Skipped: no letters or digits | 4 |
+| Skipped: exact duplicate (same cleaned text) | 3,817 |
+
+The counts are also saved in the `import_stats` table.
+Each question keeps its original text and a separate cleaned copy, plus `source_pair_id`
+and `source_column` (the original record in the CSV).
+
+## Run the tests
+
+```
+python -m pytest -v
+```
+
+The tests use small made-up data, so they work without the Kaggle file.

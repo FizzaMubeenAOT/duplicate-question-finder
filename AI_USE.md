@@ -43,3 +43,39 @@ Every time we use AI help, we add an entry here.
 - Files changed: src/import_data.py, docs/explain_import.md, AI_USE.md
 - How we verified: Ran the read_pairs check in VS Code terminal. It printed
   rows read: 404351 and the 6 column names (id, qid1, qid2, question1, question2, is_duplicate).
+
+## 2026-12-14 — Fizza — Import step 3: split_holdout
+- What we asked AI: Write split_holdout to keep 60 labelled pairs (30 duplicate, 30 not)
+  out of the index as unseen test cases, with a fixed seed. AI found that 54 holdout texts
+  were still in the index under different ids, so it also removes matches by cleaned text.
+  read_pairs now returns a plain Python list (pandas only for loading).
+- Files changed: src/import_data.py, docs/explain_import.md, AI_USE.md
+- How we verified: Ran the split_holdout check twice. Both times it printed 60 holdout pairs
+  (30 duplicates), 403866 index pairs and first holdout id 26113, so the seed works.
+
+## 2026-12-17 — Fizza — Import step 4: collect_questions
+- What we asked AI: Write collect_questions to turn the index pairs into single questions,
+  skip blanks and exact duplicates (same clean text), stop at 50,000, and count everything.
+  AI found that qid is not unique in this dataset (13,698 qids have two different texts),
+  so each question gets our own question_id and keeps source_pair_id, source_column and
+  source_qid to point back to the original file.
+- Files changed: src/import_data.py, docs/explain_import.md, AI_USE.md
+- How we verified: Ran the collect_questions check. It read 53821 slots, accepted 50000 and
+  skipped 4 (no words) and 3817 (duplicates). These add up to 53821. The first question
+  showed both the original text and the clean text.
+
+## 2026-12-18 — Fizza — Import: "no words" skip reason + step 5 (save to SQLite)
+- What we asked AI: Add a skip reason for questions with no letters or digits (has_words),
+  write SQLite helpers in src/db.py (shared file: connect, create_tables, save/load for
+  questions, holdout pairs and import stats), and run_import that runs all import steps,
+  saves to data/questions.db and prints the report. Add the import command to the README.
+- Files changed: src/import_data.py, src/db.py, docs/explain_import.md, README.md, AI_USE.md
+- How we verified: Ran python -m src.import_data and saw the report (50,000 accepted). Then
+  opened the database in a separate command and it still had 50000 questions and 60 holdout pairs.
+
+## 2026-12-20 — Fizza — Import step 6: pytest tests
+- What we asked AI: Write automated tests for the import and the database: normal inputs,
+  edge cases and persistence. AI also broke a copy of the code in 9 ways to check that
+  the tests fail when the code is wrong.
+- Files changed: tests/test_import.py, docs/explain_import.md, README.md, AI_USE.md
+- How we verified: Ran python -m pytest -v in the VS Code terminal. All tests passed (17 passed).
