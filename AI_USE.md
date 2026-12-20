@@ -79,3 +79,26 @@ Every time we use AI help, we add an entry here.
   the tests fail when the code is wrong.
 - Files changed: tests/test_import.py, docs/explain_import.md, README.md, AI_USE.md
 - How we verified: Ran python -m pytest -v in the VS Code terminal. All tests passed (17 passed).
+
+## 2026-12-20 — Fizza — Trigram index step 1: make_trigrams
+- What we asked AI: Write make_trigrams by hand in plain Python (clean the text, ignore
+  punctuation, slide a 3-character window, keep each piece once), with tests and video notes.
+- Files changed: src/trigram_index.py, tests/test_trigram.py, docs/explain_trigram.md, AI_USE.md
+- How we verified: Ran make_trigrams. "My pass?" gave 5 pieces, "hi" gave an empty list,
+  and "reset my password" gave 15 pieces.
+
+## 2026-12-20 — Fizza — Trigram index step 2: build_index
+- What we asked AI: Write build_index by hand in plain Python (a dictionary: trigram -> list
+  of question ids), with tests and video notes.
+- Files changed: src/trigram_index.py, tests/test_trigram.py, docs/explain_trigram.md, AI_USE.md
+- How we verified: Built the index from our 50,000 questions. It had 10988 pieces, and "ssw"
+  was in 171 questions.
+
+## 2026-12-21 — Fizza — Trigram index step 3: find_candidates
+- What we asked AI: Write find_candidates (and a small helper, count_pieces) by hand in plain
+  Python. AI compared ways to pick the shortlist on labelled pairs from the index (not the 60
+  holdout pairs). Overlap worked better than only counting shared pieces, so we use overlap
+  and keep the best 500.
+- Files changed: src/trigram_index.py, tests/test_trigram.py, docs/explain_trigram.md, AI_USE.md
+- How we verified: Searched "reset my password". 16891 questions matched and the shortlist had 500.
+  The first result was "How do I reset my email password?". All 43 tests passed.
