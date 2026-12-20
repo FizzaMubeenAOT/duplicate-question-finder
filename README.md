@@ -52,6 +52,18 @@ The counts are also saved in the `import_stats` table.
 Each question keeps its original text and a separate cleaned copy, plus `source_pair_id`
 and `source_column` (the original record in the CSV).
 
+## Run the app
+
+Run the import first (see above), then:
+
+```
+streamlit run app.py
+```
+
+Your browser opens the page. Type a question and click **Search**.
+The first start takes a few seconds, because the app builds the trigram index.
+Press Ctrl+C in the terminal to stop the app.
+
 ## Run the tests
 
 ```

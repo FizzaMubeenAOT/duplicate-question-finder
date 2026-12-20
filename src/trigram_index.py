@@ -9,7 +9,7 @@ Written by hand in plain Python. No outside similarity libraries.
 """
 import re
 
-from src.import_data import normalise_text
+from src.import_data import has_words, normalise_text
 
 
 # The most candidates we keep on the shortlist (500 out of 50,000 questions = 1%).
@@ -102,3 +102,27 @@ def find_candidates(text, index, piece_counts, max_candidates=MAX_CANDIDATES):
     # 3. Best overlap first. If two are equal, the smaller question_id comes first.
     candidates.sort(key=lambda c: (-c["overlap"], c["question_id"]))
     return candidates[:max_candidates], len(candidates)
+
+
+# shared_trigrams
+# What goes in:  two texts.
+# What comes out: the list of pieces that are in BOTH texts (our evidence in the app).
+# Tiny example:  shared_trigrams("my cat", "my car") -> ["my ", "y c", " ca"]
+def shared_trigrams(text_a, text_b):
+    pieces_b = set(make_trigrams(text_b))
+    return [piece for piece in make_trigrams(text_a) if piece in pieces_b]
+
+
+# input_problem
+# What goes in:  the text the user typed.
+# What comes out: a friendly message if we cannot search for it, or "" if it is fine.
+# Tiny example:  input_problem("?!") -> "I only see punctuation. ..."
+#                input_problem("reset my password") -> ""
+def input_problem(text):
+    if normalise_text(text) == "":
+        return "Please type a question first."
+    if not has_words(text):
+        return "I only see punctuation. Please type a question with some words."
+    if make_trigrams(text) == []:
+        return "That is too short. Please type at least 3 letters or numbers."
+    return ""

@@ -102,3 +102,13 @@ Every time we use AI help, we add an entry here.
 - Files changed: src/trigram_index.py, tests/test_trigram.py, docs/explain_trigram.md, AI_USE.md
 - How we verified: Searched "reset my password". 16891 questions matched and the shortlist had 500.
   The first result was "How do I reset my email password?". All 43 tests passed.
+
+## 2026-12-21 — Fizza — Candidate panel in app.py
+- What we asked AI: Build Fizza's panel (shared file app.py): search box, trigrams, number of
+  candidates, top 10 table, shared trigrams as evidence, and friendly messages for bad input.
+  Also two small helpers (shared_trigrams, input_problem) and tests that use the page.
+- Files changed: app.py, src/trigram_index.py, tests/test_trigram.py, tests/test_app.py,
+  docs/explain_trigram.md, README.md, AI_USE.md
+- How we verified: Ran the app and searched "reset my password". It showed 15 pieces, 16,891
+  matches and 500 candidates. Also tried an empty box, "?!..", "hi" and "zzzqqq", and each
+  showed a friendly message with no crash.

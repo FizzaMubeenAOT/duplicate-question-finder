@@ -12,6 +12,9 @@ Rabbania's part then scores only the shortlist.
 | `build_index(questions)` | `src/trigram_index.py` | makes the list: piece -> which questions contain it |
 | `count_pieces(index)` | `src/trigram_index.py` | how many pieces each question has |
 | `find_candidates(text, index, piece_counts)` | `src/trigram_index.py` | finds the shortlist for the user's text |
+| `shared_trigrams(text_a, text_b)` | `src/trigram_index.py` | the pieces that are in both texts (evidence) |
+| `input_problem(text)` | `src/trigram_index.py` | a friendly message if we cannot search for the text |
+| `show_candidate_panel(...)`, `show_evidence(...)` | `app.py` | draw Fizza's panel on the web page |
 
 ---
 
@@ -180,3 +183,42 @@ It only picks the shortlist. The TF-IDF + cosine score decides what is a duplica
 ### A limit of this method
 If two questions mean the same but use very different words, they share few pieces.
 Then the true duplicate can miss the shortlist (about 3 to 5 times in 100 in our tests).
+
+---
+
+## Step 4: Fizza's panel in `app.py`
+
+### What the user sees
+1. A box to type a question, and a **Search** button.
+2. The question cut into pieces (`make_trigrams`).
+3. Three numbers: questions in the index, questions that share at least 1 piece,
+   and candidates on the shortlist.
+4. A table with the top 10 candidates, their shared pieces and overlap (`find_candidates`).
+5. **Evidence:** pick one candidate to see the shared pieces (`shared_trigrams`)
+   and the overlap calculation.
+
+### Worked example (good for the video)
+Type `reset my password`:
+
+| On the screen | Value |
+|---|---|
+| pieces | 15 |
+| Questions in the index | 50,000 |
+| Share at least 1 piece | 16,891 |
+| Candidates (shortlist) | 500 |
+| first candidate | "How do I reset my email password?" |
+| its overlap | 2 x 14 / (15 + 30) = **0.62** |
+
+### Why the first search is slower
+When the app starts, it loads 50,000 questions and builds the index (a few seconds).
+`@st.cache_resource` makes Streamlit remember it, so later searches are fast.
+If you run the import again, restart the app to see the new data.
+
+### Edge cases
+| The user types | Message |
+|---|---|
+| nothing, or only spaces | "Please type a question first." |
+| `?!..` | "I only see punctuation. Please type a question with some words." |
+| `hi` | "That is too short. Please type at least 3 letters or numbers." |
+| `zzzqqq` | "No question in our data shares any piece with yours. Try other words." |
+| *(the import was never run)* | tells the user to run `python -m src.import_data` |

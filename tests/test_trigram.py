@@ -7,7 +7,14 @@ Run them with:  python -m pytest tests/test_trigram.py -v
 """
 import pytest
 
-from src.trigram_index import build_index, count_pieces, find_candidates, make_trigrams
+from src.trigram_index import (
+    build_index,
+    count_pieces,
+    find_candidates,
+    input_problem,
+    make_trigrams,
+    shared_trigrams,
+)
 
 
 # ---------- Normal inputs ----------
@@ -114,3 +121,24 @@ def test_shortlist_size_is_respected():
 @pytest.mark.parametrize("bad_input", ["", "   ", "?!..", "hi", None, "zzzqqq"])
 def test_find_candidates_with_nothing_to_find(bad_input):
     assert search(bad_input, ["my cat", "my car"]) == ([], 0)
+
+
+# ---------- shared_trigrams and input_problem ----------
+
+def test_shared_trigrams_gives_the_evidence():
+    assert shared_trigrams("my cat", "my car") == ["my ", "y c", " ca"]
+    assert shared_trigrams("my cat", "") == []
+
+
+@pytest.mark.parametrize("text, expected_words", [
+    ("", "type a question"),
+    ("   ", "type a question"),
+    ("?!..", "only see punctuation"),
+    ("hi", "too short"),
+])
+def test_input_problem_gives_a_friendly_message(text, expected_words):
+    assert expected_words in input_problem(text)
+
+
+def test_input_problem_is_empty_for_a_good_question():
+    assert input_problem("reset my password") == ""
