@@ -5,6 +5,7 @@ The Streamlit web app.
 - Fizza's panel:    the trigram index finds candidate questions (the shortlist).
 - Rabbania's panel: TF-IDF + cosine scores the candidates, mixes in the trigram
                     overlap, ranks them, decides duplicate / not, and shows the evidence.
+- Sidebar:          the evaluation results saved in SQLite by eval/evaluate.py.
 
 Run it with:  streamlit run app.py
 """
@@ -251,6 +252,35 @@ def show_word_evidence(top_results, evidence_list):
                 f"{evidence['threshold']}, so this is NOT a duplicate.")
 
 
+# show_saved_evaluation
+# What goes in:  the path of the database file.
+# What comes out: nothing. In the sidebar, it draws the evaluation results that
+#                 eval/evaluate.py saved in SQLite (table evaluation_results).
+#                 They are read from the database every time, so they are still
+#                 there after the app restarts. If none are saved yet, it says how to make them.
+# Tiny example:  show_saved_evaluation("data/questions.db")
+def show_saved_evaluation(db_path):
+    conn = db.connect(db_path)
+    db.create_tables(conn)               # an older database may not have the table yet
+    results = db.load_evaluation(conn)
+    conn.close()
+
+    with st.sidebar.expander("Evaluation results (saved in the database)"):
+        if not results:
+            st.caption("No evaluation saved yet. Run: `python -m eval.evaluate`")
+            return
+        rows = []
+        for result in results:
+            rows.append({
+                "Method": result["method"],
+                "Precision": f"{result['precision']:.3f}",
+                "Recall": f"{result['recall']:.3f}",
+                "F1": f"{result['f1']:.3f}",
+            })
+        st.table(rows)
+        st.caption(f"On the 56 unseen test cases. Last run: {results[0]['run_at']}")
+
+
 # main
 # What goes in:  nothing.
 # What comes out: nothing. It draws the whole page from top to bottom.
@@ -270,6 +300,8 @@ def main():
         load_search_data.clear()     # forget the empty result, so a reload tries again
         st.error(NO_QUESTIONS_MESSAGE)
         return
+
+    show_saved_evaluation(db_path)
 
     # The form has a Search button, so we also notice a search with an empty box.
     with st.form("search"):

@@ -152,3 +152,51 @@ On the tuning set, mixing in the trigram overlap is a little better than TF-IDF 
 .venv\Scripts\python.exe -m eval.evaluate
 ```
 `eval.tune` takes a few seconds (it reads all of `questions.csv`). You should see the two tables above.
+
+---
+
+## Step 3: saving the results in SQLite (so they survive a restart)
+
+Teacher's rule 3: *"Save processed data and results in SQLite so they survive an app restart."*
+Printing the scores is not enough: when the terminal closes, they are gone.
+So `python -m eval.evaluate` now also saves them in our database file, `data/questions.db`.
+
+### The new table: `evaluation_results` (in `src/db.py`)
+One row per method:
+
+| method | threshold | tfidf_weight | tp | fp | fn | tn | precision | recall | f1 | run_at |
+|---|---|---|---|---|---|---|---|---|---|---|
+| TF-IDF only | 0.32 | 1.0 | 27 | 18 | 1 | 10 | 0.600 | 0.964 | 0.740 | 2026-12-21 22:13 |
+| TF-IDF + trigram (ours) | 0.4 | 0.3 | 23 | 13 | 5 | 15 | 0.639 | 0.821 | 0.719 | 2026-12-21 22:13 |
+| Exact match (baseline) | (none) | (none) | 0 | 0 | 28 | 28 | 0.000 | 0.000 | 0.000 | 2026-12-21 22:13 |
+
+The baseline has no threshold or weight, so SQLite stores `NULL` there (Python's `None`).
+
+### Main functions
+
+| Function | File | What it does |
+|---|---|---|
+| `make_result(method, threshold, tfidf_weight, predictions, expected, run_at)` | `eval/evaluate.py` | one dictionary per method: counts, precision, recall, F1, settings |
+| `save_results_to_database(results)` | `eval/evaluate.py` | opens the database, makes sure the table is there, saves |
+| `save_evaluation(conn, results)` | `src/db.py` | deletes the old rows, then inserts the new ones (never double copies) |
+| `load_evaluation(conn)` | `src/db.py` | reads them back, best F1 first |
+| `show_saved_evaluation(db_path)` | `app.py` | draws them in the sidebar box **Evaluation results (saved in the database)** |
+
+### Worked example
+1. Run `python -m eval.evaluate`. The last lines say:
+   `Saved to data\questions.db (table evaluation_results), so the app can show them.`
+2. Start the app: the sidebar box shows the 3 methods with precision, recall, F1 and "Last run".
+3. Stop the app (Ctrl+C) and start it again: the box still shows them, because the app
+   **reads them from the database file** every time, not from memory.
+
+### Edge case
+- **The evaluation was never run** (or the database is older and has no table yet):
+  the app does not crash. The box says *"No evaluation saved yet. Run: `python -m eval.evaluate`"*.
+  (`create_tables` uses `CREATE TABLE IF NOT EXISTS`, so it adds the missing table safely.)
+
+### Tests (`tests/test_save_results.py`)
+- save, **close the database, open it again**: the rows are still there (the "restart" test)
+- saving twice keeps only the latest run
+- empty before any run
+- `make_result` counts correctly
+- the app shows the saved results after a fresh start, and the friendly message when there are none

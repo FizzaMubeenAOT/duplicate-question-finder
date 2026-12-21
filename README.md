@@ -47,7 +47,8 @@ This is checked automatically by `tests/test_ranker.py` and `tests/test_trigram.
 ```
 app.py                   Streamlit app: candidate panel (trigrams) + score-and-rank panel (TF-IDF)
 requirements.txt         pinned packages: pandas, streamlit, pytest
-src/db.py                SQLite helpers (tables: questions, import_stats, holdout_pairs)
+src/db.py                SQLite helpers (tables: questions, import_stats, holdout_pairs,
+                         evaluation_results)
 src/import_data.py       load the Kaggle CSV, clean, count accepted/skipped, save to SQLite
 src/trigram_index.py     make trigrams, build the inverted index, find candidates
 src/tfidf.py             tokenise, IDF, TF, TF-IDF vectors
@@ -57,7 +58,7 @@ eval/test_cases.csv      56 unseen labelled pairs (never used for tuning)
 eval/tune.py             chooses the threshold and weight on other labelled pairs
 eval/evaluate.py         baseline vs our method: precision, recall, F1
 eval/results.md          scores, two mistakes with why, improvements
-tests/                   123 pytest tests (normal inputs, edge cases, persistence)
+tests/                   130 pytest tests (normal inputs, edge cases, persistence)
 docs/explain_*.md        plain-English explanation of each feature
 AI_USE.md                log of how we used AI and how we checked its work
 data/                    put questions.csv here; data/questions.db is made by the import
@@ -108,7 +109,7 @@ python -m pip install -r requirements.txt
 python -m pytest
 ```
 
-You should see `123 passed`. The tests do not need the Kaggle file.
+You should see `130 passed`. The tests do not need the Kaggle file.
 
 **Then:** download the dataset, import it, and run the app (the next three sections, in order).
 
@@ -190,7 +191,10 @@ python -m eval.evaluate
 ```
 
 This scores the 56 unseen pairs in `eval/test_cases.csv` (28 duplicates, 28 not) with three methods
-and prints precision, recall and F1 for each, followed by the pairs our method got wrong:
+and prints precision, recall and F1 for each, followed by the pairs our method got wrong.
+The scores are also **saved in SQLite** (table `evaluation_results` in `data/questions.db`),
+so they survive a restart: the app shows them in the sidebar under
+**Evaluation results (saved in the database)**.
 
 | Method | Precision | Recall | F1 |
 |---|---|---|---|
