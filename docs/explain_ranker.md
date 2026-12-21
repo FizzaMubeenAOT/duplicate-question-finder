@@ -18,7 +18,7 @@ It is written by hand in plain Python (`math`). No scikit-learn.
 |---|---|---|
 | `vector_length(vector)` | one TF-IDF vector | its length (a number) |
 | `cosine_similarity(vector_a, vector_b)` | two TF-IDF vectors | a score from 0.0 to 1.0 |
-| ranking | *(coming next)* | |
+| `rank_candidates(query_text, candidates, idf)` | the user's question, a list of `(id, text)` candidates, the IDF dictionary | the candidates with scores, highest first |
 | threshold decision | *(coming later)* | |
 | evidence | *(coming later)* | |
 
@@ -105,4 +105,79 @@ You should see:
 0.5443283851010369
 1.0
 0.0
+```
+
+---
+
+## Step 2: `rank_candidates(query_text, candidates, idf)`
+
+### What it does
+Fizza's trigram index gives us a list of **candidate** questions that look similar.
+This function scores **every** candidate against the user's question with
+`cosine_similarity`, then **sorts** them so the best match is at the top.
+
+### What goes in
+- `query_text`: the question the user typed, e.g. `"reset my password"`
+- `candidates`: a list of `(question_id, question_text)` pairs, e.g.
+  `[(2, "change my password"), (3, "reset my router")]`
+- `idf`: the IDF dictionary from `compute_idf`
+
+### What comes out
+A list of dictionaries, highest score first:
+```
+[{'id': 2, 'text': 'change my password', 'score': 0.566},
+ {'id': 3, 'text': 'reset my router',    'score': 0.565}]
+```
+
+### How it works
+1. Turn the user's question into a TF-IDF vector **once** (`tokenise`, then `tfidf_vector`).
+2. For **each** candidate:
+   - turn its text into a TF-IDF vector,
+   - score it with `cosine_similarity`,
+   - save `{'id', 'text', 'score'}` in the `results` list.
+3. Sort `results` by score, highest first (`reverse=True`).
+   The small helper `score_of(result)` tells `sort()` to look at the score.
+   If two scores are equal, they keep the order they came in.
+
+### Worked example (tiny dataset of 4 questions)
+Dataset for IDF: `reset my password`, `change my password`, `reset my router`, `how to cook rice`
+
+User types: `"reset my password"`
+
+| Candidate (in the order Fizza gives them) | Shared words | Score |
+|---|---|---|
+| 4: how to cook rice | none | 0.000 |
+| 2: change my password | my, password | 0.562 |
+| 3: reset my router | my, reset | 0.562 |
+| 5: reset password | reset, password | 0.868 |
+
+After sorting (the result):
+
+| Rank | Candidate | Score |
+|---|---|---|
+| 1 | 5: reset password | **0.868** |
+| 2 | 2: change my password | **0.562** |
+| 3 | 3: reset my router | **0.562** (a tie with rank 2, so it keeps its original order) |
+| 4 | 4: how to cook rice | **0.000** |
+
+### Edge cases (never crash)
+
+| Input | Output | Why |
+|---|---|---|
+| No candidates `[]` | `[]` | nothing to score |
+| User types `"?!?"` (no words) | every candidate gets **0.0** | the user's vector is `{}`, so cosine gives 0.0 |
+| User types only unknown words (`"pizza"`) | every candidate gets **0.0** | same reason |
+
+The app will see that all scores are 0.0 and show a friendly message instead of a list.
+
+### Check it yourself
+```powershell
+.venv\Scripts\python.exe -c "from src.tfidf import tokenise, compute_idf; from src.ranker import rank_candidates; idf = compute_idf([tokenise('reset my password'), tokenise('change my password'), tokenise('reset my router'), tokenise('how to cook rice')]); cands = [(4, 'how to cook rice'), (2, 'change my password'), (3, 'reset my router'), (5, 'reset password')]; [print(r) for r in rank_candidates('reset my password', cands, idf)]"
+```
+You should see:
+```
+{'id': 5, 'text': 'reset password', 'score': 0.8678558321573171}
+{'id': 2, 'text': 'change my password', 'score': 0.5622829957377211}
+{'id': 3, 'text': 'reset my router', 'score': 0.5622829957377211}
+{'id': 4, 'text': 'how to cook rice', 'score': 0.0}
 ```

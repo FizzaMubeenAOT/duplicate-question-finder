@@ -10,6 +10,8 @@ Code will be added step by step.
 
 import math
 
+from src.tfidf import tfidf_vector, tokenise
+
 
 # vector_length(vector)
 # In:  one TF-IDF vector, a dictionary {word: weight}.
@@ -45,3 +47,37 @@ def cosine_similarity(vector_a, vector_b):
             dot_product += weight_a * vector_b[word]
 
     return dot_product / (length_a * length_b)
+
+
+# score_of(result)
+# In:  one result dictionary from rank_candidates.
+# Out: its score. Used only to tell Python's sort() what to sort by.
+# Example: score_of({'id': 7, 'text': 'change my password', 'score': 0.54}) -> 0.54
+def score_of(result):
+    return result["score"]
+
+
+# rank_candidates(query_text, candidates, idf)
+# In:  query_text = the question the user typed,
+#      candidates = a list of (question_id, question_text) pairs
+#                   (from Fizza's trigram index),
+#      idf        = the IDF dictionary for the whole dataset (from compute_idf).
+# Out: a list of results, one per candidate, sorted from HIGHEST score to lowest.
+#      Each result is a dictionary: {'id': ..., 'text': ..., 'score': ...}
+#      No candidates gives back an empty list [].
+# Example: rank_candidates("reset my password",
+#                          [(2, "reset my router"), (1, "change my password")], idf)
+#          -> [{'id': 1, 'text': 'change my password', 'score': 0.566},
+#              {'id': 2, 'text': 'reset my router', 'score': 0.565}]   (real Quora IDF)
+def rank_candidates(query_text, candidates, idf):
+    query_vector = tfidf_vector(tokenise(query_text), idf)
+
+    results = []
+    for question_id, question_text in candidates:
+        candidate_vector = tfidf_vector(tokenise(question_text), idf)
+        score = cosine_similarity(query_vector, candidate_vector)
+        results.append({"id": question_id, "text": question_text, "score": score})
+
+    # Highest score first. If two scores are equal, they keep their original order.
+    results.sort(key=score_of, reverse=True)
+    return results

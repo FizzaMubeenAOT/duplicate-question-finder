@@ -57,3 +57,13 @@ Every time we use AI help, we add an entry here.
   gave 0.544, a question vs itself gave 1.0, and vs an empty vector gave 0.0 (no crash).
   Then I tried "change my router": I guessed lower, and got 0.185 (only "my" is shared).
   "reset password" gave 0.877 (higher, both heavy words shared).
+
+## 2026-12-17 — Rabbania — ranker step 2: rank_candidates
+- What we asked AI: Write rank_candidates() (and the small helper score_of) in src/ranker.py,
+  explain them line by line, test them on examples and edge cases, and add step 2 to
+  docs/explain_ranker.md.
+- Files changed: src/ranker.py, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran the check command. For "reset my password", "reset password"
+  was ranked 1st (0.868) and "how to cook rice" last (0.0). Then I changed the question
+  to "how to cook": now "how to cook rice" was 1st (0.866) and the others got 0.0.
