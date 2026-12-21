@@ -112,3 +112,13 @@ Every time we use AI help, we add an entry here.
 - How we verified: Ran the app and searched "reset my password". It showed 15 pieces, 16,891
   matches and 500 candidates. Also tried an empty box, "?!..", "hi" and "zzzqqq", and each
   showed a friendly message with no crash.
+
+## 2026-12-21 — Fizza — Unseen test cases (eval/test_cases.csv)
+- What we asked AI: Make the test cases file from the holdout pairs, before the threshold is
+  tuned, with a script that never overwrites it, tests and notes. After reading all 60 pairs,
+  we decided to leave out 4 with sexual language (2 duplicate, 2 not), so we have 56 cases
+  (28 + 28). This was decided before any tuning.
+- Files changed: eval/make_test_cases.py, eval/test_cases.csv, tests/test_make_test_cases.py,
+  docs/explain_test_cases.md, README.md, AI_USE.md
+- How we verified: Read all 60 pairs and chose to leave out 4. The new file has 56 cases
+  (28 duplicate, 28 not). Running the script again said "NOT overwritten". All 63 tests passed.

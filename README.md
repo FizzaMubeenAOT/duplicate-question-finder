@@ -64,6 +64,12 @@ Your browser opens the page. Type a question and click **Search**.
 The first start takes a few seconds, because the app builds the trigram index.
 Press Ctrl+C in the terminal to stop the app.
 
+## Test cases
+
+`eval/test_cases.csv` is already in the project. It was made one time, before tuning, from the
+holdout pairs with `python -m eval.make_test_cases`. Do not change it. The questions come from
+the Quora dataset above and follow the same license.
+
 ## Run the tests
 
 ```
