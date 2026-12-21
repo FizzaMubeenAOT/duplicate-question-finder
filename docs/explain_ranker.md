@@ -21,7 +21,9 @@ It is written by hand in plain Python (`math`). No scikit-learn.
 | `rank_candidates(query_text, candidates, idf)` | the user's question, a list of `(id, text)` candidates, the IDF dictionary | the candidates with scores, highest first |
 | `is_duplicate(score, threshold)` | one score and the threshold | `True` or `False` |
 | `apply_threshold(results, threshold)` | the sorted results | the same results, each with `'is_duplicate'` added |
-| evidence | *(coming later)* | |
+| `find_unknown_words(tokens, idf)` | one question's words + the IDF dictionary | the words we have never seen |
+| `find_shared_words(query_vector, candidate_vector)` | two TF-IDF vectors | the shared words with both weights, most helpful first |
+| `build_evidence(query_text, candidate_text, idf, threshold)` | the user's question + one candidate | everything the app shows for this pair |
 
 ---
 
@@ -268,4 +270,92 @@ You should see:
 {'id': 2, 'text': 'change my password', 'score': 0.5622829957377211, 'is_duplicate': True}
 {'id': 3, 'text': 'reset my router', 'score': 0.5622829957377211, 'is_duplicate': True}
 {'id': 4, 'text': 'how to cook rice', 'score': 0.0, 'is_duplicate': False}
+```
+
+---
+
+## Step 4: evidence (`find_unknown_words`, `find_shared_words`, `build_evidence`)
+
+### What it does
+The teacher's rule 5: the app must always show **why** it gave an answer.
+For one pair (the user's question + one candidate), `build_evidence` collects:
+
+| Key | What it shows |
+|---|---|
+| `shared_words` | each shared word, its TF-IDF weight in **both** questions, and its **part of the score** |
+| `unknown_words` | words in the user's question we have never seen (they were skipped) |
+| `score` | the cosine score |
+| `threshold` | the threshold used |
+| `is_duplicate` | did the score cross the threshold? |
+
+(The trigram evidence, i.e. shared trigrams and the number of candidates, is Fizza's part.)
+
+### The three functions
+1. `find_unknown_words(tokens, idf)`: goes through the words. If a word is **not** in the IDF
+   dictionary (and not already listed), it is added to the list.
+2. `find_shared_words(query_vector, candidate_vector)`: for every word in **both** vectors, saves
+   the word, both weights, and `product = weight x weight`. Then sorts so the **most helpful**
+   word comes first. (The helper `product_of` tells `sort()` to look at the product.)
+3. `build_evidence(...)`: makes both vectors, gets the score, the shared words, the unknown words
+   and the decision, and puts them in one dictionary.
+
+### What is "part of the score"?
+Cosine = (sum of the products) / (length A x length B).
+So each shared word gives **its own product / (length A x length B)** of the score.
+All the parts **add up to the score**. This shows which word did the most work.
+
+### Worked example (tiny dataset of 4 questions)
+User: `"reset my password"`. Candidate: `"change my password"`
+
+| Shared word | Weight in user's question | Weight in candidate | Part of score |
+|---|---|---|---|
+| password | 0.504 | 0.504 | **0.340** |
+| my | 0.408 | 0.408 | **0.223** |
+| | | **Total = score** | **0.562** |
+
+Unknown words: none. Score 0.562 >= 0.5, so **duplicate: True**.
+
+### Real Quora numbers (this explains the "reset vs change" problem!)
+
+User: `"reset my password"`
+
+| Candidate | Shared word | Part of score | Score |
+|---|---|---|---|
+| change my password | password | 0.456 | |
+| | my | 0.110 | **0.566** |
+| reset my router | reset | **0.475** | |
+| | my | 0.090 | **0.565** |
+
+"reset" (IDF 8.33) gives **more** than "password" (IDF 7.38), because it is a rarer word.
+That is why "reset my router" almost catches up. The evidence makes the problem easy to see.
+
+### Example with an unknown word
+User: `"reset my wifi password"`. Candidate: `"change my password"`
+
+- `unknown_words`: `['wifi']`. The app can say: *"We skipped these words because they are not in our dataset: wifi"*
+- The score is still **0.562**. Because "wifi" is skipped, the other words keep the same balance,
+  and cosine only cares about the balance.
+
+### Edge cases (never crash)
+
+| Input | Score | shared_words | unknown_words |
+|---|---|---|---|
+| user types `"?!?"` | 0.0 | `[]` | `[]` |
+| user types only unknown words (`"pizza pasta"`) | 0.0 | `[]` | `['pizza', 'pasta']` |
+| empty candidate `""` | 0.0 | `[]` | `[]` |
+| `None` for both texts | 0.0 | `[]` | `[]` |
+| no shared words (`"how to cook rice"`) | 0.0 | `[]` | `[]` |
+
+The "part of score" division is safe: if there is at least one shared word, neither vector is
+empty, so the lengths are never 0.
+
+### Check it yourself
+```powershell
+.venv\Scripts\python.exe -c "from src.tfidf import tokenise, compute_idf; from src.ranker import build_evidence; idf = compute_idf([tokenise('reset my password'), tokenise('change my password'), tokenise('reset my router'), tokenise('how to cook rice')]); ev = build_evidence('reset my wifi password', 'change my password', idf); print('score:', round(ev['score'], 3), '| duplicate:', ev['is_duplicate'], '| unknown words:', ev['unknown_words']); [print(s['word'], round(s['query_weight'], 3), round(s['candidate_weight'], 3), round(s['part_of_score'], 3)) for s in ev['shared_words']]"
+```
+You should see (word, weight in user's question, weight in candidate, part of score):
+```
+score: 0.562 | duplicate: True | unknown words: ['wifi']
+password 0.378 0.504 0.34
+my 0.306 0.408 0.223
 ```

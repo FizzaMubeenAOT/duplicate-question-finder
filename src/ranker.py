@@ -108,3 +108,88 @@ def apply_threshold(results, threshold=DEFAULT_THRESHOLD):
     for result in results:
         result["is_duplicate"] = is_duplicate(result["score"], threshold)
     return results
+
+
+# find_unknown_words(tokens, idf)
+# In:  the word list of one question, and the IDF dictionary.
+# Out: the words that are NOT in the IDF dictionary (words we have never seen),
+#      each listed once, in the order they appear.
+# Example: with idf = {'reset': 1.29, 'my': 1.0, 'password': 1.29}
+#          find_unknown_words(['reset', 'my', 'wifi', 'password'], idf) -> ['wifi']
+def find_unknown_words(tokens, idf):
+    unknown = []
+    for word in tokens:
+        if word not in idf and word not in unknown:
+            unknown.append(word)
+    return unknown
+
+
+# product_of(item)
+# In:  one shared-word dictionary from find_shared_words.
+# Out: its product. Used only to tell Python's sort() what to sort by.
+# Example: product_of({'word': 'my', 'query_weight': 0.3, 'candidate_weight': 0.3, 'product': 0.09}) -> 0.09
+def product_of(item):
+    return item["product"]
+
+
+# find_shared_words(query_vector, candidate_vector)
+# In:  two TF-IDF vectors (the user's question and one candidate).
+# Out: a list with one dictionary per word found in BOTH vectors:
+#      {'word': ..., 'query_weight': ..., 'candidate_weight': ..., 'product': ...}
+#      where product = query_weight x candidate_weight.
+#      Sorted so the word that helps the score MOST comes first.
+#      No shared words gives back an empty list [].
+# Example: find_shared_words({'reset': 0.43, 'my': 0.33, 'password': 0.43},
+#                            {'change': 0.56, 'my': 0.33, 'password': 0.43})
+#          -> [{'word': 'password', ..., 'product': 0.184},
+#              {'word': 'my', ..., 'product': 0.111}]
+def find_shared_words(query_vector, candidate_vector):
+    shared = []
+    for word, query_weight in query_vector.items():
+        if word in candidate_vector:
+            candidate_weight = candidate_vector[word]
+            shared.append({
+                "word": word,
+                "query_weight": query_weight,
+                "candidate_weight": candidate_weight,
+                "product": query_weight * candidate_weight,
+            })
+    shared.sort(key=product_of, reverse=True)
+    return shared
+
+
+# build_evidence(query_text, candidate_text, idf, threshold)
+# In:  the user's question, one candidate question, the IDF dictionary,
+#      and the threshold (default 0.5).
+# Out: a dictionary with everything the app must show for this pair:
+#      'shared_words'  : shared words with both TF-IDF weights, and 'part_of_score'
+#                        (how much of the final score this word gave; together they add up to the score)
+#      'unknown_words' : words in the user's question we have never seen
+#      'score'         : the cosine score
+#      'threshold'     : the threshold used
+#      'is_duplicate'  : True if score >= threshold
+# Example: build_evidence("reset my password", "change my password", idf)
+#          -> {'shared_words': [password ..., my ...], 'unknown_words': [],
+#              'score': 0.544, 'threshold': 0.5, 'is_duplicate': True}
+def build_evidence(query_text, candidate_text, idf, threshold=DEFAULT_THRESHOLD):
+    query_tokens = tokenise(query_text)
+    query_vector = tfidf_vector(query_tokens, idf)
+    candidate_vector = tfidf_vector(tokenise(candidate_text), idf)
+
+    score = cosine_similarity(query_vector, candidate_vector)
+    shared = find_shared_words(query_vector, candidate_vector)
+
+    # Each shared word's part of the score: its product divided by the two lengths
+    # (the same division cosine_similarity does). If there are shared words,
+    # neither vector is empty, so the lengths are never 0 here.
+    lengths = vector_length(query_vector) * vector_length(candidate_vector)
+    for item in shared:
+        item["part_of_score"] = item["product"] / lengths
+
+    return {
+        "shared_words": shared,
+        "unknown_words": find_unknown_words(query_tokens, idf),
+        "score": score,
+        "threshold": threshold,
+        "is_duplicate": is_duplicate(score, threshold),
+    }

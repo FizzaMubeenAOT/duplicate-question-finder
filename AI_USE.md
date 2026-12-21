@@ -78,3 +78,15 @@ Every time we use AI help, we add an entry here.
   "change my password" and "reset my router" were True, "how to cook rice" was False.
   Then I tried 0.7: I guessed 1 True, and only "reset password" (0.868) was True.
   A higher threshold fixed "reset my router" but also missed "change my password".
+
+## 2026-12-20 — Rabbania — ranker step 4: evidence
+- What we asked AI: Write find_unknown_words(), find_shared_words() (with helper product_of) and
+  build_evidence() in src/ranker.py, explain them line by line, test them on tiny data, edge cases
+  and the real Quora IDF, and add step 4 to docs/explain_ranker.md.
+- Files changed: src/ranker.py, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran the check command. "reset my wifi password" vs "change my password"
+  gave score 0.562, duplicate True, unknown words ['wifi']. Shared words: password 0.34
+  and my 0.223, which add up to the score. Then I changed the candidate to "reset my router":
+  now "reset" was at the top with 0.34 and the score was the same 0.562, which shows the
+  "reset vs change" problem.
