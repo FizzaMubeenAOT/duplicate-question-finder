@@ -122,3 +122,168 @@ Every time we use AI help, we add an entry here.
   docs/explain_test_cases.md, README.md, AI_USE.md
 - How we verified: Read all 60 pairs and chose to leave out 4. The new file has 56 cases
   (28 duplicate, 28 not). Running the script again said "NOT overwritten". All 63 tests passed.
+
+## 2026-12-17 — Rabbania — tfidf step 1: tokenise
+- What we asked AI: Explain my part of the project (TF-IDF, cosine, ranking, evaluation), then
+  write tokenise() in src/tfidf.py, explain it line by line, and start docs/explain_tfidf.md.
+- Files changed: src/tfidf.py, docs/explain_tfidf.md, AI_USE.md
+
+- How we verified: Ran the check command in VS Code. tokenise("Reset my Password!")
+  printed ['reset', 'my', 'password']. Only spaces and "?!?" both gave [] with no crash.
+  I also tried "How do I LEARN Python?" and got ['how', 'do', 'i', 'learn', 'python'].
+
+## 2026-12-17 — Rabbania — tfidf step 2: compute_idf
+- What we asked AI: Write compute_idf() in src/tfidf.py, explain it line by line, test it on a tiny
+  example and on the real Quora data, and add step 2 to docs/explain_tfidf.md.
+- Files changed: src/tfidf.py, docs/explain_tfidf.md, AI_USE.md
+
+- How we verified: Ran the check command in VS Code with "reset my password",
+  "change my password" and "reset my router". "my" got 1.0 (in every question),
+  "change" and "router" got 1.69 (the rarest). Then I added "forgot my password"
+  as a 4th question: "password" went down to 1.22 and "reset" went up to 1.51.
+
+## 2026-12-17 — Rabbania — tfidf step 3: term_frequency
+- What we asked AI: Write term_frequency() in src/tfidf.py, explain it line by line, test it on
+  examples and edge cases, and add step 3 to docs/explain_tfidf.md.
+- Files changed: src/tfidf.py, docs/explain_tfidf.md, AI_USE.md
+
+- How we verified: Ran the check command. "reset my password" gave 0.333 for each word.
+  Then I tried "help help help me": I guessed help = 3/4 = 0.75 and me = 0.25, and the
+  output matched. "?!?" gave {} with no crash.
+
+## 2026-12-17 — Rabbania — tfidf step 4: tfidf_vector
+- What we asked AI: Write tfidf_vector() in src/tfidf.py (TF x IDF, skipping unknown words),
+  explain it line by line, test it on examples and edge cases, and add step 4 to docs/explain_tfidf.md.
+- Files changed: src/tfidf.py, docs/explain_tfidf.md, AI_USE.md
+- How we verified: Ran the check command. "reset my password" gave reset 0.429,
+  my 0.333, password 0.429. "pizza pasta" gave {} with no crash. Then I tried
+  "How to reset my laptop password?": how, to and laptop were skipped (unknown words),
+  and reset, my, password got 0.215, 0.167, 0.215 because TF is now 1/6.
+
+## 2026-12-17 — Rabbania — ranker step 1: cosine_similarity
+- What we asked AI: Write vector_length() and cosine_similarity() in src/ranker.py, explain them
+  line by line, test them on a tiny example, edge cases and the real Quora IDF, and start
+  docs/explain_ranker.md.
+- Files changed: src/ranker.py, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran the check command. "reset my password" vs "change my password"
+  gave 0.544, a question vs itself gave 1.0, and vs an empty vector gave 0.0 (no crash).
+  Then I tried "change my router": I guessed lower, and got 0.185 (only "my" is shared).
+  "reset password" gave 0.877 (higher, both heavy words shared).
+
+## 2026-12-17 — Rabbania — ranker step 2: rank_candidates
+- What we asked AI: Write rank_candidates() (and the small helper score_of) in src/ranker.py,
+  explain them line by line, test them on examples and edge cases, and add step 2 to
+  docs/explain_ranker.md.
+- Files changed: src/ranker.py, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran the check command. For "reset my password", "reset password"
+  was ranked 1st (0.868) and "how to cook rice" last (0.0). Then I changed the question
+  to "how to cook": now "how to cook rice" was 1st (0.866) and the others got 0.0.
+
+## 2026-12-20 — Rabbania — ranker step 3: threshold decision
+- What we asked AI: Add DEFAULT_THRESHOLD (0.5, a starting guess to tune after the test cases
+  are committed), is_duplicate() and apply_threshold() to src/ranker.py, explain them line by line,
+  test them on examples and edge cases, and add step 3 to docs/explain_ranker.md.
+- Files changed: src/ranker.py, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran the check command with threshold 0.5: "reset password",
+  "change my password" and "reset my router" were True, "how to cook rice" was False.
+  Then I tried 0.7: I guessed 1 True, and only "reset password" (0.868) was True.
+  A higher threshold fixed "reset my router" but also missed "change my password".
+
+## 2026-12-20 — Rabbania — ranker step 4: evidence
+- What we asked AI: Write find_unknown_words(), find_shared_words() (with helper product_of) and
+  build_evidence() in src/ranker.py, explain them line by line, test them on tiny data, edge cases
+  and the real Quora IDF, and add step 4 to docs/explain_ranker.md.
+- Files changed: src/ranker.py, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran the check command. "reset my wifi password" vs "change my password"
+  gave score 0.562, duplicate True, unknown words ['wifi']. Shared words: password 0.34
+  and my 0.223, which add up to the score. Then I changed the candidate to "reset my router":
+  now "reset" was at the top with 0.34 and the score was the same 0.562, which shows the
+  "reset vs change" problem.
+
+## 2026-12-20 — Rabbania — ranker step 5: fix with trigram score mixing
+- What we asked AI: Fix the "reset my password" vs "reset my router" near-tie. AI tested three
+  allowed fixes on the real data (remove common words, synonym list, mix with trigram score);
+  we chose the trigram mix. AI added TFIDF_WEIGHT and final_score() and an optional trigram
+  score input to rank_candidates() and build_evidence() in src/ranker.py, and added step 5 to
+  docs/explain_ranker.md. After Fizza finished her trigram index, AI changed the examples and
+  notes to use her "overlap" score from find_candidates (2 x shared / (a + b)) as the trigram score.
+- Files changed: src/ranker.py, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran the new check command with overlap scores {2: 0.645, 3: 0.5}.
+  With TF-IDF only, "change my password" and "reset my router" both scored 0.562 (a tie).
+  With the trigram overlap, "change my password" scored 0.604 and "reset my router" 0.531,
+  so "change my password" is now clearly ranked first. Both are still True at threshold 0.5,
+  so the threshold must be tuned during evaluation. I also counted trigrams by hand:
+  "cat" vs "cats" = 1 shared / 2 all = 0.5, and "my cat" vs "my cats" = 4/5 = 0.8.
+
+## 2026-12-21 — Rabbania — app panel: Step 2 score and rank
+- What we asked AI: Add my panel to app.py under Fizza's candidate panel: load_idf() (cached IDF
+  for all questions in the database), show_ranking_panel() (scores, ranks and decides for all
+  candidates, using Fizza's overlap as the trigram score) and show_word_evidence() (shared words
+  with TF-IDF weights, the final-score sum and the decision). Checked that Fizza's 63 tests still
+  pass, and added step 6 to docs/explain_ranker.md.
+- Files changed: app.py, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran the app and searched "reset my password": Step 2 showed 16 of 500
+  candidates as duplicates, rank 1 "How do I reset my email password?" with final score 0.714.
+  The evidence showed reset 0.415 + password 0.303 + my 0.087 = 0.805 (the cosine).
+  "reset my passwrdz" showed "We skipped these words ... passwrdz" and did not crash.
+  My own question "How can I learn Python quickly?" ranked "How can I learn German quickly?"
+  as a duplicate (0.707), which is a mistake to write about in results.md.
+
+## 2026-12-21 — Rabbania — pytest tests for tfidf, ranker and my app panel
+- What we asked AI: Write pytest tests for src/tfidf.py, src/ranker.py and my panel in app.py
+  (normal inputs, edge cases, and the "reset vs change" acceptance check using Fizza's real
+  find_candidates), explain them, and write docs/explain_tests_rabbania.md.
+- Files changed: tests/test_tfidf.py, tests/test_ranker.py, tests/test_ranking_panel.py,
+  docs/explain_tests_rabbania.md, AI_USE.md
+
+- How we verified: Ran my 3 test files: 46 passed. Ran all tests: 109 passed
+  (63 of Fizza's + 46 of mine). Then I changed >= to > in is_duplicate on purpose:
+  2 tests failed (test_is_duplicate_with_threshold_half with 0.5 and 0.4999999999999999,
+  "assert False is True"). I changed it back to >= and all tests passed again.
+
+## 2026-12-21 — Rabbania — evaluate step 1: baseline vs our method (P/R/F1)
+- What we asked AI: Write eval/evaluate.py (load the 56 test cases, exact-match baseline, TF-IDF
+  only, TF-IDF + trigram, counts, precision, recall, F1, list of mistakes), tests in
+  tests/test_evaluate.py, and docs/explain_evaluate.md. Threshold is still the untuned 0.5.
+- Files changed: eval/evaluate.py, tests/test_evaluate.py, docs/explain_evaluate.md, AI_USE.md
+
+- How we verified: Ran python -m eval.evaluate on the 56 test cases (threshold 0.5, not
+  tuned): exact match F1 0.000 (it found no duplicates), TF-IDF only F1 0.704, TF-IDF +
+  trigram F1 0.627. I checked TF-IDF only by hand: precision 19/26 = 0.731, recall
+  19/28 = 0.679. I read the mistakes, e.g. case 41 (Jamaica vs Canada / Australia) was
+  called a duplicate because only one word differs. Ran pytest: 118 passed.
+
+## 2026-12-21 — Rabbania — evaluate step 2: tuning on other labelled pairs
+- What we asked AI: Tune the threshold and TFIDF_WEIGHT without using the test cases. AI wrote
+  eval/tune.py (2000 balanced labelled pairs from questions.csv, none using a test-case question by
+  id or text, fixed seed 8; tries every weight 0.0-1.0 and threshold 0.20-0.95, keeps the best F1)
+  and tests/test_tune.py. Tuning chose TFIDF_WEIGHT 0.3 and threshold 0.40 (F1 0.761); TF-IDF only
+  got threshold 0.32. We set these in src/ranker.py and eval/evaluate.py, then ran the 56 test cases
+  once: TF-IDF only F1 0.740, ours F1 0.719, baseline 0.000. Updated docs/explain_evaluate.md and
+  notes in docs/explain_ranker.md, and one test in tests/test_ranker.py for the new default weight.
+- Files changed: eval/tune.py, eval/evaluate.py, src/ranker.py, tests/test_tune.py,
+  tests/test_ranker.py, docs/explain_evaluate.md, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran python -m eval.tune: it used 2000 pairs (1000 duplicates), none from
+  the test cases. Best setting: TFIDF_WEIGHT 0.3 with threshold 0.40 (F1 0.761); TF-IDF only
+  was best at 0.32 (F1 0.738). Then ran python -m eval.evaluate once: baseline F1 0.000,
+  TF-IDF only 0.740, ours 0.719 (precision 0.639 vs 0.600). I checked ours by hand:
+  precision 23/36 = 0.639, recall 23/28 = 0.821. Ran pytest: 123 passed.
+
+## 2026-12-21 — Rabbania — evaluate step 3: eval/results.md
+- What we asked AI: Write eval/results.md: the setup, baseline vs our method scores (with TF-IDF
+  only for comparison), two mistakes with their evidence and why (case 41 Jamaica/Canada/Australia,
+  case 3 hack/read WhatsApp), the improvement we tried (trigram mix, with honest numbers), and one
+  improvement we propose (a penalty for rare words that are not shared).
+- Files changed: eval/results.md, AI_USE.md
+
+- How we verified: Read eval/results.md and checked the scores match python -m eval.evaluate
+  (baseline 0.000, TF-IDF only 0.740, ours 0.719). Tested mistake 1 in the app with the
+  Jamaica/Canada question: it called "Turkey ... Japan" a duplicate (0.421) and the evidence
+  shows only shared words (government, does, one), not the country names.
