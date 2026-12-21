@@ -12,6 +12,11 @@ import math
 
 from src.tfidf import tfidf_vector, tokenise
 
+# The "duplicate" line. A score AT or ABOVE this number means "duplicate".
+# 0.5 is only a STARTING guess. We will tune it later, after eval/test_cases.csv
+# has been made and committed (teacher's rule 6).
+DEFAULT_THRESHOLD = 0.5
+
 
 # vector_length(vector)
 # In:  one TF-IDF vector, a dictionary {word: weight}.
@@ -80,4 +85,26 @@ def rank_candidates(query_text, candidates, idf):
 
     # Highest score first. If two scores are equal, they keep their original order.
     results.sort(key=score_of, reverse=True)
+    return results
+
+
+# is_duplicate(score, threshold)
+# In:  a cosine score (0.0 to 1.0) and the threshold (default: DEFAULT_THRESHOLD = 0.5).
+# Out: True if the score is AT or ABOVE the threshold ("duplicate"), otherwise False.
+# Example: is_duplicate(0.87) -> True,  is_duplicate(0.5) -> True,  is_duplicate(0.18) -> False
+def is_duplicate(score, threshold=DEFAULT_THRESHOLD):
+    # Round to 6 decimals first, so a tiny computer rounding effect
+    # (0.4999999999999999 instead of 0.5) does not change the answer.
+    return round(score, 6) >= threshold
+
+
+# apply_threshold(results, threshold)
+# In:  the sorted results from rank_candidates, and the threshold (default 0.5).
+# Out: the same list, where every result also has 'is_duplicate': True or False.
+#      An empty list gives back an empty list [].
+# Example: apply_threshold([{'id': 5, 'text': 'reset password', 'score': 0.87}])
+#          -> [{'id': 5, 'text': 'reset password', 'score': 0.87, 'is_duplicate': True}]
+def apply_threshold(results, threshold=DEFAULT_THRESHOLD):
+    for result in results:
+        result["is_duplicate"] = is_duplicate(result["score"], threshold)
     return results

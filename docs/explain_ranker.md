@@ -19,7 +19,8 @@ It is written by hand in plain Python (`math`). No scikit-learn.
 | `vector_length(vector)` | one TF-IDF vector | its length (a number) |
 | `cosine_similarity(vector_a, vector_b)` | two TF-IDF vectors | a score from 0.0 to 1.0 |
 | `rank_candidates(query_text, candidates, idf)` | the user's question, a list of `(id, text)` candidates, the IDF dictionary | the candidates with scores, highest first |
-| threshold decision | *(coming later)* | |
+| `is_duplicate(score, threshold)` | one score and the threshold | `True` or `False` |
+| `apply_threshold(results, threshold)` | the sorted results | the same results, each with `'is_duplicate'` added |
 | evidence | *(coming later)* | |
 
 ---
@@ -180,4 +181,91 @@ You should see:
 {'id': 2, 'text': 'change my password', 'score': 0.5622829957377211}
 {'id': 3, 'text': 'reset my router', 'score': 0.5622829957377211}
 {'id': 4, 'text': 'how to cook rice', 'score': 0.0}
+```
+
+---
+
+## Step 3: the threshold decision (`is_duplicate` and `apply_threshold`)
+
+### What it does
+A score alone (like 0.562) does not answer the question "is this a duplicate?".
+The **threshold** is the line we draw:
+```
+score >= threshold   ->  duplicate      (True)
+score <  threshold   ->  not duplicate  (False)
+```
+
+### Our threshold
+`DEFAULT_THRESHOLD = 0.5`, written at the top of `ranker.py`.
+
+This is only a **starting guess**. The teacher's rule: first make and commit
+`eval/test_cases.csv` (30+ unseen cases), **then** tune the threshold.
+So we will change this number later, during evaluation, and explain why.
+
+### The two functions
+- `is_duplicate(score, threshold)` decides for **one** score.
+- `apply_threshold(results, threshold)` goes through the ranked results and adds
+  `'is_duplicate': True/False` to **each** one, using `is_duplicate`.
+
+Both use 0.5 if you do not give a threshold. You can also give your own, e.g. `apply_threshold(results, 0.7)`.
+
+### Why round to 6 decimals?
+Computers store decimal numbers with tiny errors. A score that should be exactly `0.5`
+can come out as `0.4999999999999999`. Without rounding:
+```
+0.4999999999999999 >= 0.5   ->  False   (wrong!)
+```
+With `round(score, 6)` it becomes `0.5`, so:
+```
+0.5 >= 0.5   ->  True   (right)
+```
+We tested this: cosine of `{'reset': 1, 'password': 1}` and `{'change': 1, 'password': 1}`
+gives `0.4999999999999999`. A plain `>=` says False, and `is_duplicate` says True.
+
+### Worked example (same tiny dataset and candidates as Step 2)
+User types `"reset my password"`.
+
+| Rank | Candidate | Score | >= 0.5? | `is_duplicate` |
+|---|---|---|---|---|
+| 1 | reset password | 0.868 | yes | **True** |
+| 2 | change my password | 0.562 | yes | **True** |
+| 3 | reset my router | 0.562 | yes | **True** ⚠️ |
+| 4 | how to cook rice | 0.000 | no | **False** |
+
+⚠️ "reset my router" is called a duplicate, which is **wrong**. This is the
+"reset vs change" problem again. We fix it in a later step.
+
+### Same example with threshold 0.7
+
+| Candidate | Score | `is_duplicate` |
+|---|---|---|
+| reset password | 0.868 | **True** |
+| change my password | 0.562 | **False** |
+| reset my router | 0.562 | **False** |
+| how to cook rice | 0.000 | **False** |
+
+A **higher** threshold is **stricter**: fewer "duplicate" answers.
+That means fewer wrong "yes" answers (better precision), but also more missed real duplicates
+(worse recall). Choosing the threshold is a trade-off, and evaluation will help us choose.
+
+### Edge cases (never crash)
+
+| Input | Output |
+|---|---|
+| score `0.0` | `False` |
+| score `1.0` | `True` |
+| score exactly at the threshold (`0.5`) | `True` ("at or above") |
+| `0.4999999999999999` (rounding effect) | `True` |
+| empty results `[]` | `[]` |
+
+### Check it yourself
+```powershell
+.venv\Scripts\python.exe -c "from src.tfidf import tokenise, compute_idf; from src.ranker import rank_candidates, apply_threshold; idf = compute_idf([tokenise('reset my password'), tokenise('change my password'), tokenise('reset my router'), tokenise('how to cook rice')]); cands = [(4, 'how to cook rice'), (2, 'change my password'), (3, 'reset my router'), (5, 'reset password')]; [print(r) for r in apply_threshold(rank_candidates('reset my password', cands, idf))]"
+```
+You should see:
+```
+{'id': 5, 'text': 'reset password', 'score': 0.8678558321573171, 'is_duplicate': True}
+{'id': 2, 'text': 'change my password', 'score': 0.5622829957377211, 'is_duplicate': True}
+{'id': 3, 'text': 'reset my router', 'score': 0.5622829957377211, 'is_duplicate': True}
+{'id': 4, 'text': 'how to cook rice', 'score': 0.0, 'is_duplicate': False}
 ```

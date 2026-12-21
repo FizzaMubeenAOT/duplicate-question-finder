@@ -67,3 +67,14 @@ Every time we use AI help, we add an entry here.
 - How we verified: Ran the check command. For "reset my password", "reset password"
   was ranked 1st (0.868) and "how to cook rice" last (0.0). Then I changed the question
   to "how to cook": now "how to cook rice" was 1st (0.866) and the others got 0.0.
+
+## 2026-12-20 — Rabbania — ranker step 3: threshold decision
+- What we asked AI: Add DEFAULT_THRESHOLD (0.5, a starting guess to tune after the test cases
+  are committed), is_duplicate() and apply_threshold() to src/ranker.py, explain them line by line,
+  test them on examples and edge cases, and add step 3 to docs/explain_ranker.md.
+- Files changed: src/ranker.py, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran the check command with threshold 0.5: "reset password",
+  "change my password" and "reset my router" were True, "how to cook rice" was False.
+  Then I tried 0.7: I guessed 1 True, and only "reset password" (0.868) was True.
+  A higher threshold fixed "reset my router" but also missed "change my password".
