@@ -18,7 +18,8 @@ It is written by hand in plain Python (`math`). No scikit-learn.
 |---|---|---|
 | `vector_length(vector)` | one TF-IDF vector | its length (a number) |
 | `cosine_similarity(vector_a, vector_b)` | two TF-IDF vectors | a score from 0.0 to 1.0 |
-| `rank_candidates(query_text, candidates, idf)` | the user's question, a list of `(id, text)` candidates, the IDF dictionary | the candidates with scores, highest first |
+| `final_score(cosine_score, trigram_score, tfidf_weight)` | the cosine score + the trigram score | the mixed final score (Step 5) |
+| `rank_candidates(query_text, candidates, idf, trigram_scores)` | the user's question, a list of `(id, text)` candidates, the IDF dictionary, optional trigram scores | the candidates with scores, highest first |
 | `is_duplicate(score, threshold)` | one score and the threshold | `True` or `False` |
 | `apply_threshold(results, threshold)` | the sorted results | the same results, each with `'is_duplicate'` added |
 | `find_unknown_words(tokens, idf)` | one question's words + the IDF dictionary | the words we have never seen |
@@ -359,3 +360,112 @@ score: 0.562 | duplicate: True | unknown words: ['wifi']
 password 0.378 0.504 0.34
 my 0.306 0.408 0.223
 ```
+
+---
+
+## Step 5: the fix: mixing in the trigram score (`final_score`)
+
+### The problem
+With TF-IDF alone, on the real Quora data:
+
+| "reset my password" vs | TF-IDF cosine |
+|---|---|
+| change my password (should be HIGH) | 0.566 |
+| reset my router (should be LOWER) | 0.565 |
+
+Almost a tie. TF-IDF only sees whole words: "password" and "reset" are both rare,
+so sharing either one counts about the same. (Step 4's evidence shows this.)
+
+### Fixes we tried (on the real data)
+
+| Method | change my password | reset my router | Result |
+|---|---|---|---|
+| TF-IDF only (before) | 0.566 | 0.565 | almost a tie ❌ |
+| Remove common words ("my", "the", "how", ...) | 0.513 | **0.522** | worse: router wins ❌ |
+| Hand-made synonym list (change → reset) | 1.000 | 0.565 | works, but only for words on our list ⚠️ |
+| **Mix TF-IDF with Fizza's trigram overlap (chosen)** | **0.605** | **0.532** | clear gap, works for all questions ✅ |
+
+We chose the mix because it works for **every** question, not only the demo, and it makes
+**both** required methods (trigrams and TF-IDF) work together.
+
+### The formula
+```
+final score = 0.5 x TF-IDF cosine  +  0.5 x trigram overlap
+```
+- `TFIDF_WEIGHT = 0.5` (top of `ranker.py`) says how much we trust TF-IDF. The rest is the trigram score.
+- The **trigram overlap** comes from **Fizza's `find_candidates`**. Every candidate already has it:
+  ```
+  overlap = 2 x shared trigrams / (trigrams in the user's question + trigrams in the candidate)
+  ```
+  It is a number from 0 to 1 (1 = exactly the same trigrams). We reuse it, so we do not count trigrams twice.
+
+### Why trigrams fix it
+Trigrams look at **letters**, not whole words. "password" is a **long** word (8 letters), so sharing
+it means sharing **many** trigrams. "reset" is short (5 letters), so it gives fewer.
+
+"reset my password" has **15** trigrams.
+
+| "reset my password" vs | Its trigrams | Shared trigrams | Overlap |
+|---|---|---|---|
+| change my password | 16 | 10 (` my`, `my `, `y p`, ` pa`, `pas`, `ass`, `ssw`, `swo`, `wor`, `ord`) | 2 x 10 / (15 + 16) = **0.645** |
+| reset my router | 13 | 7 (`res`, `ese`, `set`, `et `, `t m`, ` my`, `my `) | 2 x 7 / (15 + 13) = **0.500** |
+
+### Worked example (real Quora data)
+
+| "reset my password" vs | Cosine | Overlap | Final = 0.5 x cosine + 0.5 x overlap |
+|---|---|---|---|
+| change my password | 0.566 | 0.645 | 0.283 + 0.323 = **0.605** |
+| reset my router | 0.565 | 0.500 | 0.283 + 0.250 = **0.532** |
+
+"change my password" is now **clearly higher** (a gap of 0.073 instead of 0.001), so it is ranked first. ✅
+
+⚠️ With our starting threshold of **0.5**, both are still above the line, so both are called
+"duplicate". The **ranking** is fixed; the **threshold** gets tuned during evaluation.
+(For example, any threshold between 0.54 and 0.60 would separate these two.)
+We do not change it now: the teacher's rule says we tune only after the test cases are committed,
+and Fizza's notes say we must not choose it by looking at the test cases.
+
+### How the code uses it
+- `final_score(cosine, trigram)`: does the formula. If there is **no** trigram score (`None`),
+  it gives back the cosine score unchanged.
+- `rank_candidates(..., trigram_scores)`: the **optional** input is a dictionary
+  `{question_id: overlap}`. Without it, ranking works exactly like before (TF-IDF only).
+- `build_evidence(..., trigram_score=...)`: the evidence also shows `cosine_score`,
+  `trigram_score` and the final `score`, so the app can show all three numbers.
+
+### Fitting Fizza's candidates to our ranker
+Fizza's `find_candidates` gives a list of dictionaries like
+`{"question_id": 1, "shared_count": 10, "overlap": 0.645}` (no text).
+In the app we turn them into what `rank_candidates` needs:
+- **candidates**: `(question_id, original_text)` pairs; the text comes from her `questions` dictionary
+- **trigram_scores**: `{question_id: overlap}`
+
+### Edge cases (never crash)
+
+| Input | Output |
+|---|---|
+| no trigram scores given | final score = cosine (same as before) |
+| a candidate missing from `trigram_scores` | its trigram score counts as 0.0 |
+| cosine 0.0 and trigram 0.0 (e.g. user types `"?!?"`) | 0.0 |
+| cosine 1.0 and trigram 1.0 | 1.0 |
+
+### For evaluation (`eval/results.md`)
+This is our **improvement**. During evaluation we will compare F1 for
+"TF-IDF only" vs "TF-IDF + trigram mix" on the 56 test cases, and tune
+`TFIDF_WEIGHT` and `DEFAULT_THRESHOLD` without looking at those test cases.
+
+### Check it yourself
+The numbers `{2: 0.645, 3: 0.5}` are the overlaps Fizza's `find_candidates` gives for these two questions.
+```powershell
+.venv\Scripts\python.exe -c "from src.tfidf import tokenise, compute_idf; from src.ranker import rank_candidates, apply_threshold; idf = compute_idf([tokenise('reset my password'), tokenise('change my password'), tokenise('reset my router'), tokenise('how to cook rice')]); cands = [(2, 'change my password'), (3, 'reset my router')]; trigram = {2: 0.645, 3: 0.5}; print('TF-IDF only:'); [print(r) for r in apply_threshold(rank_candidates('reset my password', cands, idf))]; print('With trigram:'); [print(r) for r in apply_threshold(rank_candidates('reset my password', cands, idf, trigram))]"
+```
+You should see:
+```
+TF-IDF only:
+{'id': 2, 'text': 'change my password', 'score': 0.5622829957377211, 'is_duplicate': True}
+{'id': 3, 'text': 'reset my router', 'score': 0.5622829957377211, 'is_duplicate': True}
+With trigram:
+{'id': 2, 'text': 'change my password', 'score': 0.6036414978688606, 'is_duplicate': True}
+{'id': 3, 'text': 'reset my router', 'score': 0.5311414978688606, 'is_duplicate': True}
+```
+With TF-IDF only the two scores are **exactly equal**. With the trigram overlap, "change my password" is clearly ahead.

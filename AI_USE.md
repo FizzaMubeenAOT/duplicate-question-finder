@@ -90,3 +90,19 @@ Every time we use AI help, we add an entry here.
   and my 0.223, which add up to the score. Then I changed the candidate to "reset my router":
   now "reset" was at the top with 0.34 and the score was the same 0.562, which shows the
   "reset vs change" problem.
+
+## 2026-12-20 — Rabbania — ranker step 5: fix with trigram score mixing
+- What we asked AI: Fix the "reset my password" vs "reset my router" near-tie. AI tested three
+  allowed fixes on the real data (remove common words, synonym list, mix with trigram score);
+  we chose the trigram mix. AI added TFIDF_WEIGHT and final_score() and an optional trigram
+  score input to rank_candidates() and build_evidence() in src/ranker.py, and added step 5 to
+  docs/explain_ranker.md. After Fizza finished her trigram index, AI changed the examples and
+  notes to use her "overlap" score from find_candidates (2 x shared / (a + b)) as the trigram score.
+- Files changed: src/ranker.py, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran the new check command with overlap scores {2: 0.645, 3: 0.5}.
+  With TF-IDF only, "change my password" and "reset my router" both scored 0.562 (a tie).
+  With the trigram overlap, "change my password" scored 0.604 and "reset my router" 0.531,
+  so "change my password" is now clearly ranked first. Both are still True at threshold 0.5,
+  so the threshold must be tuned during evaluation. I also counted trigrams by hand:
+  "cat" vs "cats" = 1 shared / 2 all = 0.5, and "my cat" vs "my cats" = 4/5 = 0.8.
