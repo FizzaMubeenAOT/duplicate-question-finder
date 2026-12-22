@@ -1,6 +1,54 @@
 # duplicate-question-finder
 CIC-401 NLP Assignment (Group 8) – Duplicate Question Finder using character trigram index and TF-IDF cosine similarity
 
+## Setup on a fresh computer
+
+You need **Python 3.11 or newer** and **Git**. Check with `python --version` and `git --version`.
+All commands below are run in a terminal, from the project folder.
+Windows PowerShell commands are shown; the Mac/Linux version is given where it is different.
+
+**1. Get the code**
+
+```
+git clone https://github.com/FizzaMubeenAOT/duplicate-question-finder.git
+cd duplicate-question-finder
+```
+
+(Or download the ZIP from GitHub, unzip it, and open a terminal in that folder.)
+
+**2. Make a virtual environment** (a private folder `.venv` for this project's packages)
+
+```
+python -m venv .venv
+```
+
+**3. Turn it on** (do this every time you open a new terminal)
+
+```
+.venv\Scripts\Activate.ps1
+```
+
+Mac/Linux: `source .venv/bin/activate`.
+You should now see `(.venv)` at the start of the line.
+If Windows says "running scripts is disabled", run this once and try again:
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+
+**4. Install the packages** (pandas, streamlit, pytest; versions are pinned in `requirements.txt`)
+
+```
+python -m pip install -r requirements.txt
+```
+
+**5. Check it works**
+
+```
+python -m pytest
+```
+
+You should see `123 passed`. The tests do not need the Kaggle file.
+
+**Then:** download the dataset, import it, and run the app (the next three sections, in order).
+
 ## Dataset
 
 | Item | Value |
@@ -57,7 +105,7 @@ and `source_column` (the original record in the CSV).
 Run the import first (see above), then:
 
 ```
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
 Your browser opens the page. Type a question and click **Search**.

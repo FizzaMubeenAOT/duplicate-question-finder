@@ -287,3 +287,15 @@ Every time we use AI help, we add an entry here.
   (baseline 0.000, TF-IDF only 0.740, ours 0.719). Tested mistake 1 in the app with the
   Jamaica/Canada question: it called "Turkey ... Japan" a duplicate (0.421) and the evidence
   shows only shared words (government, does, one), not the country names.
+
+## 2026-12-21 — Rabbania — README step 1: setup on a fresh computer
+- What we asked AI: Add a "Setup on a fresh computer" section to README.md (Python 3.11+, git clone,
+  make and turn on .venv, pip install -r requirements.txt, check with pytest), and change the app
+  command to python -m streamlit run app.py. Fizza's sections were not changed otherwise.
+  AI tested the steps in a fresh copy: 123 tests passed without the data; then import, evaluate
+  and the app also worked there.
+- Files changed: README.md, AI_USE.md
+
+- How we verified: Read the new setup section in VS Code preview (Ctrl+Shift+V); the steps
+  are clear and in the right order. Ran python -m pytest: 123 passed. Ran the new command
+  python -m streamlit run app.py and the app started at http://localhost:8501.
