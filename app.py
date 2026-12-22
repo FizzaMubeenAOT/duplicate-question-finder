@@ -3,7 +3,8 @@ app.py  (SHARED)
 
 The Streamlit web app.
 - Fizza's panel:    the trigram index finds candidate questions (the shortlist).
-- Rabbania's panel: TF-IDF + cosine scores the candidates (will be added in main).
+- Rabbania's panel: TF-IDF + cosine scores the candidates, mixes in the trigram
+                    overlap, ranks them, decides duplicate / not, and shows the evidence.
 
 Run it with:  streamlit run app.py
 """
@@ -12,6 +13,15 @@ import os
 import streamlit as st
 
 from src import db
+from src.ranker import (
+    DEFAULT_THRESHOLD,
+    TFIDF_WEIGHT,
+    apply_threshold,
+    build_evidence,
+    find_unknown_words,
+    rank_candidates,
+)
+from src.tfidf import compute_idf, tfidf_vector, tokenise
 from src.trigram_index import (
     build_index,
     count_pieces,
@@ -45,6 +55,19 @@ def load_search_data(db_path):
     questions = {question["question_id"]: question for question in question_list}
     index = build_index(question_list)
     return questions, index, count_pieces(index)
+
+
+# load_idf  (RABBANIA)
+# What goes in:  the path of the database file.
+# What comes out: the IDF dictionary {word: weight} for all questions in the database.
+#                 It uses the questions from load_search_data, and @st.cache_resource
+#                 means we work it out only once, not on every search.
+# Tiny example:  idf = load_idf("data/questions.db");  idf["password"] -> about 7
+@st.cache_resource(show_spinner="Working out the TF-IDF word weights...")
+def load_idf(db_path):
+    questions = load_search_data(db_path)[0]
+    all_token_lists = [tokenise(question["original_text"]) for question in questions.values()]
+    return compute_idf(all_token_lists)
 
 
 # show_pieces
@@ -121,6 +144,113 @@ def show_evidence(text, query_trigrams, top_candidates, questions, piece_counts)
              f"in this one) = **{candidate['overlap']:.2f}**")
 
 
+# show_ranking_panel  (RABBANIA)
+# What goes in:  the user's text, the candidates from Fizza's panel, the questions
+#                (question_id -> question) and the IDF dictionary.
+# What comes out: nothing. It scores EVERY candidate (TF-IDF cosine mixed with the
+#                 trigram overlap), ranks them, decides duplicate / not duplicate,
+#                 and draws the table and the evidence.
+#                 If none of the user's words are in our data, it shows a friendly message.
+# Tiny example:  show_ranking_panel("reset my password", candidates, questions, idf)
+def show_ranking_panel(text, candidates, questions, idf):
+    if not candidates:
+        return                       # Fizza's panel has already told the user why
+
+    st.header("Step 2: Score and rank (TF-IDF + cosine)")
+
+    # 1. Words we have never seen are skipped. If ALL words are unknown, we cannot score.
+    query_tokens = tokenise(text)
+    unknown_words = find_unknown_words(query_tokens, idf)
+    if not tfidf_vector(query_tokens, idf):
+        st.warning("None of your words are in our dataset, so TF-IDF cannot score them: "
+                   + ", ".join(unknown_words) + ". Please try other words.")
+        return
+    if unknown_words:
+        st.info("We skipped these words because they are not in our dataset: "
+                + ", ".join(unknown_words))
+
+    # 2. Turn Fizza's candidates into what rank_candidates needs:
+    #    (question_id, text) pairs, and {question_id: trigram overlap}.
+    pairs = []
+    trigram_scores = {}
+    for candidate in candidates:
+        question_id = candidate["question_id"]
+        pairs.append((question_id, questions[question_id]["original_text"]))
+        trigram_scores[question_id] = candidate["overlap"]
+
+    # 3. Score, rank and decide.
+    results = apply_threshold(rank_candidates(text, pairs, idf, trigram_scores))
+    duplicate_count = 0
+    for result in results:
+        if result["is_duplicate"]:
+            duplicate_count += 1
+
+    st.write(f"Final score = {TFIDF_WEIGHT} x TF-IDF cosine + {1 - TFIDF_WEIGHT} x trigram overlap. "
+             f"A final score of **{DEFAULT_THRESHOLD}** or more means **duplicate**.")
+    st.write(f"**{duplicate_count}** of the {len(results)} candidates are duplicates.")
+
+    # 4. The table: the best results, with all three scores.
+    top_results = results[:ROWS_TO_SHOW]
+    evidence_list = []
+    rows = []
+    for rank, result in enumerate(top_results, start=1):
+        evidence = build_evidence(text, result["text"], idf,
+                                  trigram_score=trigram_scores[result["id"]])
+        evidence_list.append(evidence)
+        rows.append({
+            "Rank": rank,
+            "Question": result["text"],
+            "TF-IDF cosine": round(evidence["cosine_score"], 3),
+            "Trigram overlap": round(evidence["trigram_score"], 3),
+            "Final score": round(evidence["score"], 3),
+            "Duplicate?": "yes" if evidence["is_duplicate"] else "no",
+        })
+    st.subheader(f"Top {len(rows)} after ranking")
+    st.dataframe(rows, hide_index=True)
+
+    show_word_evidence(top_results, evidence_list)
+
+
+# show_word_evidence  (RABBANIA)
+# What goes in:  the results in the table and their evidence (from build_evidence).
+# What comes out: nothing. The user picks one result, and we draw its shared words
+#                 with their TF-IDF weights, the score calculation and the decision.
+# Tiny example:  show_word_evidence(top_results, evidence_list)
+def show_word_evidence(top_results, evidence_list):
+    st.subheader("Evidence: which words are shared?")
+    rank = st.selectbox(
+        "Pick a result",
+        range(len(top_results)),
+        format_func=lambda i: f"{i + 1}. {top_results[i]['text']}",
+        key="ranking_pick",
+    )
+    evidence = evidence_list[rank]
+
+    if evidence["shared_words"]:
+        rows = []
+        for shared in evidence["shared_words"]:
+            rows.append({
+                "Word": shared["word"],
+                "TF-IDF weight in yours": round(shared["query_weight"], 3),
+                "TF-IDF weight in this one": round(shared["candidate_weight"], 3),
+                "Part of the cosine": round(shared["part_of_score"], 3),
+            })
+        st.dataframe(rows, hide_index=True)
+    else:
+        st.write("No shared words, so the TF-IDF cosine is 0. "
+                 "The score comes only from the trigram overlap.")
+
+    st.write(f"Final score = {TFIDF_WEIGHT} x {evidence['cosine_score']:.3f} (cosine) + "
+             f"{1 - TFIDF_WEIGHT} x {evidence['trigram_score']:.3f} (overlap) = "
+             f"**{evidence['score']:.3f}**")
+    if evidence["is_duplicate"]:
+        st.success(f"{evidence['score']:.3f} is at or above the threshold "
+                   f"{evidence['threshold']}, so this is a DUPLICATE.")
+    else:
+        st.info(f"{evidence['score']:.3f} is below the threshold "
+                f"{evidence['threshold']}, so this is NOT a duplicate.")
+
+
 # main
 # What goes in:  nothing.
 # What comes out: nothing. It draws the whole page from top to bottom.
@@ -153,8 +283,8 @@ def main():
         st.warning(problem)
         return
 
-    show_candidate_panel(text, questions, index, piece_counts)
-    # Rabbania's panel goes here. It can use the candidates that the line above returns.
+    candidates = show_candidate_panel(text, questions, index, piece_counts)
+    show_ranking_panel(text, candidates, questions, load_idf(db_path))
 
 
 main()

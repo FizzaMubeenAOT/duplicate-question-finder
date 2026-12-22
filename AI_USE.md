@@ -219,3 +219,18 @@ Every time we use AI help, we add an entry here.
   so "change my password" is now clearly ranked first. Both are still True at threshold 0.5,
   so the threshold must be tuned during evaluation. I also counted trigrams by hand:
   "cat" vs "cats" = 1 shared / 2 all = 0.5, and "my cat" vs "my cats" = 4/5 = 0.8.
+
+## 2026-12-21 — Rabbania — app panel: Step 2 score and rank
+- What we asked AI: Add my panel to app.py under Fizza's candidate panel: load_idf() (cached IDF
+  for all questions in the database), show_ranking_panel() (scores, ranks and decides for all
+  candidates, using Fizza's overlap as the trigram score) and show_word_evidence() (shared words
+  with TF-IDF weights, the final-score sum and the decision). Checked that Fizza's 63 tests still
+  pass, and added step 6 to docs/explain_ranker.md.
+- Files changed: app.py, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran the app and searched "reset my password": Step 2 showed 16 of 500
+  candidates as duplicates, rank 1 "How do I reset my email password?" with final score 0.714.
+  The evidence showed reset 0.415 + password 0.303 + my 0.087 = 0.805 (the cosine).
+  "reset my passwrdz" showed "We skipped these words ... passwrdz" and did not crash.
+  My own question "How can I learn Python quickly?" ranked "How can I learn German quickly?"
+  as a duplicate (0.707), which is a mistake to write about in results.md.

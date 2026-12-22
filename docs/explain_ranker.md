@@ -469,3 +469,68 @@ With trigram:
 {'id': 3, 'text': 'reset my router', 'score': 0.5311414978688606, 'is_duplicate': True}
 ```
 With TF-IDF only the two scores are **exactly equal**. With the trigram overlap, "change my password" is clearly ahead.
+
+---
+
+## Step 6: my panel in the app (`app.py`)
+
+### What it does
+Under Fizza's **"Step 1: Find candidates"**, the app now shows **"Step 2: Score and rank (TF-IDF + cosine)"**.
+It takes Fizza's shortlist (up to 500 candidates), scores **every** candidate, ranks them,
+decides duplicate / not duplicate, and shows the evidence.
+
+### The functions (in `app.py`, marked RABBANIA)
+
+| Function | What it does |
+|---|---|
+| `load_idf(db_path)` | works out the IDF for all questions in the database **once** (`@st.cache_resource` remembers it) |
+| `show_ranking_panel(text, candidates, questions, idf)` | checks for unknown words, turns Fizza's candidates into `(id, text)` pairs + `{id: overlap}`, ranks, applies the threshold, and draws the table |
+| `show_word_evidence(top_results, evidence_list)` | the user picks one result; it shows the shared words with TF-IDF weights, the final-score sum and the decision |
+
+### How it works
+1. **Unknown words.** If **none** of the user's words are in our data, show a friendly warning and stop.
+   If only **some** are unknown, list them ("We skipped these words ...") and go on.
+2. **Fit Fizza's candidates.** For each candidate: `(question_id, original_text)` goes into `pairs`,
+   and its `overlap` goes into `trigram_scores`.
+3. **Score, rank, decide.** `apply_threshold(rank_candidates(text, pairs, idf, trigram_scores))`.
+4. **Table.** The top 10 with **TF-IDF cosine**, **Trigram overlap**, **Final score** and **Duplicate?**
+5. **Evidence.** Pick a result to see its shared words, the sum, and the decision (green = duplicate).
+
+### Real example from the app: `"reset my password"`
+16 of the 500 candidates are duplicates (final score >= 0.5). The top 3:
+
+| Rank | Question | TF-IDF cosine | Trigram overlap | Final score | Duplicate? |
+|---|---|---|---|---|---|
+| 1 | How do I reset my email password? | 0.805 | 0.622 | 0.714 | yes |
+| 2 | How do I reset my Gmail Password? | 0.800 | 0.622 | 0.711 | yes |
+| 3 | How do I reset my Gmail account password? | 0.735 | 0.528 | 0.632 | yes |
+
+Evidence for rank 1:
+
+| Word | TF-IDF weight in yours | TF-IDF weight in this one | Part of the cosine |
+|---|---|---|---|
+| reset | 2.617 | 1.121 | 0.415 |
+| password | 2.234 | 0.957 | 0.303 |
+| my | 1.198 | 0.513 | 0.087 |
+
+Final score = 0.5 x 0.805 (cosine) + 0.5 x 0.622 (overlap) = **0.714**, which is at or above 0.5, so it is a **DUPLICATE**.
+
+Notice: the parts 0.415 + 0.303 + 0.087 = **0.805**, the cosine. "reset" is the most helpful word.
+The weights are different from the tiny examples because the IDF now comes from the 50,000 questions in our database.
+
+### Edge cases (never crash)
+
+| User types | What the app shows |
+|---|---|
+| `""`, `"   "`, `"?!.."`, `"hi"` | Fizza's friendly warning (before my panel) |
+| `"zzzqqq"` (no shared trigrams) | Fizza's "No question in our data ..." message; my panel stays hidden |
+| `"passwrd"` (a typo: shares trigrams, but the word is unknown) | *"None of your words are in our dataset, so TF-IDF cannot score them: passwrd. Please try other words."* |
+| `"reset my passwrdz"` (one unknown word) | *"We skipped these words because they are not in our dataset: passwrdz"*, then the results |
+
+### Check it yourself
+```powershell
+.venv\Scripts\python.exe -m streamlit run app.py
+```
+Type `reset my password` and click **Search**. Scroll down to **"Step 2: Score and rank"**.
+You should see "16 of the 500 candidates are duplicates" and "How do I reset my email password?" at rank 1 with final score 0.714.
+Then try `reset my passwrdz` to see the "skipped words" message.
