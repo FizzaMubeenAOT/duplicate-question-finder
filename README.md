@@ -1,6 +1,69 @@
 # duplicate-question-finder
 CIC-401 NLP Assignment (Group 8) – Duplicate Question Finder using character trigram index and TF-IDF cosine similarity
 
+## Team
+
+| Name | Roll number | Contribution |
+|---|---|---|
+| Fizza Mubeen Siddiqui | 23SP-070-CS | Data import and cleaning (`src/import_data.py`), character trigram index and candidate search (`src/trigram_index.py`), the unseen test cases, the app's candidate panel, and their tests |
+| Rabbania Akhter | 23SP-064-CS | TF-IDF (`src/tfidf.py`), cosine similarity, ranking, threshold and evidence (`src/ranker.py`), the app's score-and-rank panel, evaluation and tuning (`eval/`), and their tests |
+
+Shared: `app.py`, `src/db.py`, `README.md`, `AI_USE.md`.
+
+## How it works
+
+A user types a question. The app finds questions in the dataset that mean the same thing,
+ranks them, says which ones are duplicates, and shows the evidence. Two methods, both written
+by hand in plain Python (no scikit-learn or other similarity libraries):
+
+1. **Character trigram index (find candidates fast).** Each question is cut into 3-character
+   pieces (`"reset"` -> `res`, `ese`, `set`). An inverted index maps every piece to the questions
+   that contain it, so the app only looks at questions that share pieces with yours
+   (up to 500 candidates). Trigram overlap = 2 x shared pieces / (pieces in both questions).
+2. **TF-IDF + cosine similarity (score and rank).** Each question becomes a list of word weights:
+   TF (how often the word is in the question) x IDF (how rare the word is in all 50,000 questions).
+   Cosine similarity compares the two lists (0 = nothing shared, 1 = the same).
+
+**Final score** = 0.3 x TF-IDF cosine + 0.7 x trigram overlap. A score **at or above 0.40** is a
+**duplicate**. Both numbers were tuned on separate labelled pairs (see Evaluation).
+
+**Evidence shown in the app:** shared trigrams, number of candidates, shared words with their
+TF-IDF weights and how much each word adds to the cosine, the cosine score, the trigram overlap,
+the final score, and whether it crossed the threshold.
+
+**Acceptance check** (with the IDF of our 50,000 questions):
+
+| Your question | Compared with | TF-IDF cosine | Trigram overlap | Final score |
+|---|---|---|---|---|
+| reset my password | **change my password** | 0.566 | 0.645 | **0.621** (higher) |
+| reset my password | reset my router | 0.565 | 0.500 | 0.520 (lower) |
+
+The shared evidence is "my" + "password" for the first pair and "reset" + "my" for the second;
+the long shared word "password" matches more trigrams, so the first pair wins.
+This is checked automatically by `tests/test_ranker.py` and `tests/test_trigram.py`.
+
+## Project layout
+
+```
+app.py                   Streamlit app: candidate panel (trigrams) + score-and-rank panel (TF-IDF)
+requirements.txt         pinned packages: pandas, streamlit, pytest
+src/db.py                SQLite helpers (tables: questions, import_stats, holdout_pairs)
+src/import_data.py       load the Kaggle CSV, clean, count accepted/skipped, save to SQLite
+src/trigram_index.py     make trigrams, build the inverted index, find candidates
+src/tfidf.py             tokenise, IDF, TF, TF-IDF vectors
+src/ranker.py            cosine similarity, final score, ranking, threshold, evidence
+eval/make_test_cases.py  made eval/test_cases.csv once, before tuning
+eval/test_cases.csv      56 unseen labelled pairs (never used for tuning)
+eval/tune.py             chooses the threshold and weight on other labelled pairs
+eval/evaluate.py         baseline vs our method: precision, recall, F1
+eval/results.md          scores, two mistakes with why, improvements
+tests/                   123 pytest tests (normal inputs, edge cases, persistence)
+docs/explain_*.md        plain-English explanation of each feature
+AI_USE.md                log of how we used AI and how we checked its work
+data/                    put questions.csv here; data/questions.db is made by the import
+                         (neither is committed to Git)
+```
+
 ## Setup on a fresh computer
 
 You need **Python 3.11 or newer** and **Git**. Check with `python --version` and `git --version`.

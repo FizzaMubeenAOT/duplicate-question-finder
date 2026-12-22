@@ -307,4 +307,13 @@ Every time we use AI help, we add an entry here.
   docs/explain_evaluate.md. AI ran both commands and the numbers match the table.
 - Files changed: README.md, AI_USE.md
 
-- How we verified: "Read the evaluation section in the preview; the results.md link opens. Ran python -m eval.evaluate: the numbers match the README table (0.000, 0.740, 0.719)
+- How we verified: Read the evaluation section in the preview; the results.md link opens. Ran python -m eval.evaluate: the numbers match the README table (0.000, 0.740, 0.719).
+
+## 2026-12-21 — Rabbania — README step 3: team, how it works, project layout
+- What we asked AI: Add three sections at the top of README.md: Team (names, roll numbers,
+  contributions), How it works (trigram index, TF-IDF + cosine, final score, threshold, evidence,
+  and the "reset my password" acceptance check with real numbers), and Project layout (what each
+  file does). Fizza's sections were not changed.
+- Files changed: README.md, AI_USE.md
+
+- How we verified: Read the new sections in the preview; names, roll numbers and file list are correct. Checked the acceptance numbers match docs/explain_ranker.md (0.621 vs 0.520). Ran python -m pytest: 123 passed.
