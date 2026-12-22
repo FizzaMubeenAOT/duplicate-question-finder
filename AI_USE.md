@@ -246,3 +246,15 @@ Every time we use AI help, we add an entry here.
   (63 of Fizza's + 46 of mine). Then I changed >= to > in is_duplicate on purpose:
   2 tests failed (test_is_duplicate_with_threshold_half with 0.5 and 0.4999999999999999,
   "assert False is True"). I changed it back to >= and all tests passed again.
+
+## 2026-12-21 — Rabbania — evaluate step 1: baseline vs our method (P/R/F1)
+- What we asked AI: Write eval/evaluate.py (load the 56 test cases, exact-match baseline, TF-IDF
+  only, TF-IDF + trigram, counts, precision, recall, F1, list of mistakes), tests in
+  tests/test_evaluate.py, and docs/explain_evaluate.md. Threshold is still the untuned 0.5.
+- Files changed: eval/evaluate.py, tests/test_evaluate.py, docs/explain_evaluate.md, AI_USE.md
+
+- How we verified: Ran python -m eval.evaluate on the 56 test cases (threshold 0.5, not
+  tuned): exact match F1 0.000 (it found no duplicates), TF-IDF only F1 0.704, TF-IDF +
+  trigram F1 0.627. I checked TF-IDF only by hand: precision 19/26 = 0.731, recall
+  19/28 = 0.679. I read the mistakes, e.g. case 41 (Jamaica vs Canada / Australia) was
+  called a duplicate because only one word differs. Ran pytest: 118 passed.
