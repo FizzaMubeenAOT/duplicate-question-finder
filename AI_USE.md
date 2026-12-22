@@ -299,3 +299,12 @@ Every time we use AI help, we add an entry here.
 - How we verified: Read the new setup section in VS Code preview (Ctrl+Shift+V); the steps
   are clear and in the right order. Ran python -m pytest: 123 passed. Ran the new command
   python -m streamlit run app.py and the app started at http://localhost:8501.
+
+## 2026-12-21 — Rabbania — README step 2: evaluation section
+- What we asked AI: Add an "Evaluation" section to README.md: the command python -m eval.evaluate,
+  the results table (baseline, TF-IDF only, our method), how the settings were tuned with
+  python -m eval.tune on other labelled pairs, and links to eval/results.md and
+  docs/explain_evaluate.md. AI ran both commands and the numbers match the table.
+- Files changed: README.md, AI_USE.md
+
+- How we verified: "Read the evaluation section in the preview; the results.md link opens. Ran python -m eval.evaluate: the numbers match the README table (0.000, 0.740, 0.719)

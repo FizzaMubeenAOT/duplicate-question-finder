@@ -118,6 +118,38 @@ Press Ctrl+C in the terminal to stop the app.
 holdout pairs with `python -m eval.make_test_cases`. Do not change it. The questions come from
 the Quora dataset above and follow the same license.
 
+## Evaluation (our method vs the baseline)
+
+Run the import first (see above), then:
+
+```
+python -m eval.evaluate
+```
+
+This scores the 56 unseen pairs in `eval/test_cases.csv` (28 duplicates, 28 not) with three methods
+and prints precision, recall and F1 for each, followed by the pairs our method got wrong:
+
+| Method | Precision | Recall | F1 |
+|---|---|---|---|
+| Exact match (baseline: same text after lowercase + strip) | 0.000 | 0.000 | **0.000** |
+| TF-IDF only (cosine >= 0.32) | 0.600 | 0.964 | 0.740 |
+| **TF-IDF + trigram (our method)**: 0.3 x cosine + 0.7 x trigram overlap >= 0.40 | 0.639 | 0.821 | **0.719** |
+
+**How the settings were chosen.** The threshold (0.40) and the TF-IDF weight (0.3) were tuned with:
+
+```
+python -m eval.tune
+```
+
+It uses 2000 *other* labelled pairs from `questions.csv` (1000 duplicates + 1000 not, fixed seed 8),
+and never a test-case question. It tries every weight from 0.0 to 1.0 and every threshold from
+0.20 to 0.95 and keeps the best F1. It takes a few seconds, because it reads the whole CSV.
+The test cases were made before tuning and were never used to choose a setting.
+
+**Full write-up:** [`eval/results.md`](eval/results.md) has the scores, two mistakes our method
+made (with why), the improvement we tried, and one we propose.
+A plain-English explanation is in [`docs/explain_evaluate.md`](docs/explain_evaluate.md).
+
 ## Run the tests
 
 ```
