@@ -275,3 +275,15 @@ Every time we use AI help, we add an entry here.
   was best at 0.32 (F1 0.738). Then ran python -m eval.evaluate once: baseline F1 0.000,
   TF-IDF only 0.740, ours 0.719 (precision 0.639 vs 0.600). I checked ours by hand:
   precision 23/36 = 0.639, recall 23/28 = 0.821. Ran pytest: 123 passed.
+
+## 2026-12-21 — Rabbania — evaluate step 3: eval/results.md
+- What we asked AI: Write eval/results.md: the setup, baseline vs our method scores (with TF-IDF
+  only for comparison), two mistakes with their evidence and why (case 41 Jamaica/Canada/Australia,
+  case 3 hack/read WhatsApp), the improvement we tried (trigram mix, with honest numbers), and one
+  improvement we propose (a penalty for rare words that are not shared).
+- Files changed: eval/results.md, AI_USE.md
+
+- How we verified: Read eval/results.md and checked the scores match python -m eval.evaluate
+  (baseline 0.000, TF-IDF only 0.740, ours 0.719). Tested mistake 1 in the app with the
+  Jamaica/Canada question: it called "Turkey ... Japan" a duplicate (0.421) and the evidence
+  shows only shared words (government, does, one), not the country names.
