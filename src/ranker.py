@@ -13,13 +13,14 @@ import math
 from src.tfidf import tfidf_vector, tokenise
 
 # The "duplicate" line. A score AT or ABOVE this number means "duplicate".
-# 0.5 is only a STARTING guess. We will tune it later, after eval/test_cases.csv
-# has been made and committed (teacher's rule 6).
-DEFAULT_THRESHOLD = 0.5
+# Our starting guess was 0.5. On 2026-12-21 we TUNED it with eval/tune.py on
+# 2000 other labelled pairs (NOT the test cases): 0.40 gave the best F1 (0.761).
+DEFAULT_THRESHOLD = 0.40
 
 # How much the final score trusts TF-IDF (the rest comes from the trigram score).
-# 0.5 means half TF-IDF cosine, half trigram similarity. Also tuned later, during evaluation.
-TFIDF_WEIGHT = 0.5
+# Our starting guess was 0.5 (half and half). Tuned together with the threshold:
+# 0.3 TF-IDF + 0.7 trigram gave the best F1 on the tuning pairs.
+TFIDF_WEIGHT = 0.3
 
 
 # vector_length(vector)
@@ -60,7 +61,7 @@ def cosine_similarity(vector_a, vector_b):
 
 # final_score(cosine_score, trigram_score, tfidf_weight)
 # In:  the TF-IDF cosine score (0 to 1), the trigram score (0 to 1, or None if we
-#      do not have one), and how much to trust TF-IDF (default TFIDF_WEIGHT = 0.5).
+#      do not have one), and how much to trust TF-IDF (default TFIDF_WEIGHT = 0.3).
 #      The trigram score is the "overlap" from Fizza's find_candidates:
 #      2 x shared trigrams / (trigrams in the user's question + trigrams in the candidate).
 # Out: the final score (0 to 1):
@@ -69,8 +70,8 @@ def cosine_similarity(vector_a, vector_b):
 # Why: TF-IDF alone scores "reset my password" almost the same against
 #      "change my password" (0.566) and "reset my router" (0.565). The trigram score
 #      sees that the long shared word "password" matches more letters than "reset"
-#      (overlap 0.645 vs 0.500), so mixing them separates the two (0.605 vs 0.532).
-# Example: final_score(0.566, 0.645) -> 0.6055
+#      (overlap 0.645 vs 0.500), so mixing them separates the two (0.621 vs 0.520 with weight 0.3).
+# Example: final_score(0.566, 0.645) -> 0.6213   (0.3 x 0.566 + 0.7 x 0.645)
 #          final_score(0.566, None)  -> 0.566
 def final_score(cosine_score, trigram_score=None, tfidf_weight=TFIDF_WEIGHT):
     if trigram_score is None:
@@ -102,7 +103,7 @@ def score_of(result):
 #                          [(2, "reset my router"), (1, "change my password")], idf)
 #          -> [{'id': 1, 'text': 'change my password', 'score': 0.566},
 #              {'id': 2, 'text': 'reset my router', 'score': 0.565}]   (real Quora IDF)
-#          With trigram_scores={1: 0.645, 2: 0.5} the scores become 0.605 and 0.532.
+#          With trigram_scores={1: 0.645, 2: 0.5} the scores become 0.621 and 0.520.
 def rank_candidates(query_text, candidates, idf, trigram_scores=None):
     query_vector = tfidf_vector(tokenise(query_text), idf)
 
@@ -122,9 +123,9 @@ def rank_candidates(query_text, candidates, idf, trigram_scores=None):
 
 
 # is_duplicate(score, threshold)
-# In:  a cosine score (0.0 to 1.0) and the threshold (default: DEFAULT_THRESHOLD = 0.5).
+# In:  a cosine score (0.0 to 1.0) and the threshold (default: DEFAULT_THRESHOLD = 0.40).
 # Out: True if the score is AT or ABOVE the threshold ("duplicate"), otherwise False.
-# Example: is_duplicate(0.87) -> True,  is_duplicate(0.5) -> True,  is_duplicate(0.18) -> False
+# Example: is_duplicate(0.87) -> True,  is_duplicate(0.40) -> True,  is_duplicate(0.18) -> False
 def is_duplicate(score, threshold=DEFAULT_THRESHOLD):
     # Round to 6 decimals first, so a tiny computer rounding effect
     # (0.4999999999999999 instead of 0.5) does not change the answer.
@@ -132,7 +133,7 @@ def is_duplicate(score, threshold=DEFAULT_THRESHOLD):
 
 
 # apply_threshold(results, threshold)
-# In:  the sorted results from rank_candidates, and the threshold (default 0.5).
+# In:  the sorted results from rank_candidates, and the threshold (default DEFAULT_THRESHOLD = 0.40).
 # Out: the same list, where every result also has 'is_duplicate': True or False.
 #      An empty list gives back an empty list [].
 # Example: apply_threshold([{'id': 5, 'text': 'reset password', 'score': 0.87}])
@@ -193,7 +194,7 @@ def find_shared_words(query_vector, candidate_vector):
 
 # build_evidence(query_text, candidate_text, idf, threshold, trigram_score)
 # In:  the user's question, one candidate question, the IDF dictionary,
-#      the threshold (default 0.5), and OPTIONALLY the trigram score for this pair
+#      the threshold (default 0.40), and OPTIONALLY the trigram score for this pair
 #      (the "overlap" from Fizza's find_candidates; leave it out for TF-IDF only).
 # Out: a dictionary with everything the app must show for this pair:
 #      'shared_words'  : shared words with both TF-IDF weights, and 'part_of_score'
@@ -206,8 +207,8 @@ def find_shared_words(query_vector, candidate_vector):
 #      'is_duplicate'  : True if score >= threshold
 # Example: build_evidence("reset my password", "change my password", idf, trigram_score=0.645)
 #          -> {'shared_words': [password ..., my ...], 'unknown_words': [],
-#              'cosine_score': 0.566, 'trigram_score': 0.645, 'score': 0.605,
-#              'threshold': 0.5, 'is_duplicate': True}          (real Quora IDF)
+#              'cosine_score': 0.566, 'trigram_score': 0.645, 'score': 0.621,
+#              'threshold': 0.4, 'is_duplicate': True}          (real Quora IDF)
 def build_evidence(query_text, candidate_text, idf, threshold=DEFAULT_THRESHOLD, trigram_score=None):
     query_tokens = tokenise(query_text)
     query_vector = tfidf_vector(query_tokens, idf)

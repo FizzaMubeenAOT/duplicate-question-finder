@@ -6,8 +6,12 @@ and reports precision, recall and F1 for both.
 
 Three methods are compared on the SAME 56 test cases:
 - Baseline: exact match (after lowercase + strip)
-- TF-IDF only: TF-IDF cosine >= threshold
-- TF-IDF + trigram (our final method): 0.5 x cosine + 0.5 x trigram overlap >= threshold
+- TF-IDF only: TF-IDF cosine >= its own tuned threshold (TFIDF_ONLY_THRESHOLD)
+- TF-IDF + trigram (our final method): TFIDF_WEIGHT x cosine + (1 - TFIDF_WEIGHT) x trigram
+  overlap >= DEFAULT_THRESHOLD
+
+Both thresholds and TFIDF_WEIGHT were tuned with eval/tune.py on OTHER labelled pairs,
+never on these test cases.
 
 Written by hand in plain Python. No scikit-learn.
 
@@ -17,11 +21,22 @@ import csv
 import os
 
 from src import db
-from src.ranker import DEFAULT_THRESHOLD, cosine_similarity, final_score, is_duplicate
+from src.ranker import (
+    DEFAULT_THRESHOLD,
+    TFIDF_WEIGHT,
+    cosine_similarity,
+    final_score,
+    is_duplicate,
+)
 from src.tfidf import compute_idf, tfidf_vector, tokenise
 from src.trigram_index import make_trigrams, shared_trigrams
 
 TEST_CASES_PATH = os.path.join("eval", "test_cases.csv")
+
+# The best threshold for "TF-IDF only" (TFIDF_WEIGHT 1.0), found by eval/tune.py
+# on 2000 other labelled pairs. Each method gets its OWN tuned threshold, so the
+# comparison is fair.
+TFIDF_ONLY_THRESHOLD = 0.32
 
 
 # load_test_cases
@@ -147,10 +162,12 @@ def main():
         cosine, score = pair_scores(case["question1"], case["question2"], idf)
         case["cosine"], case["score"] = cosine, score
         baseline.append(exact_match(case["question1"], case["question2"]))
-        tfidf_only.append(is_duplicate(cosine, DEFAULT_THRESHOLD))
+        tfidf_only.append(is_duplicate(cosine, TFIDF_ONLY_THRESHOLD))
         ours.append(is_duplicate(score, DEFAULT_THRESHOLD))
 
-    print(f"{len(test_cases)} test cases ({sum(expected)} duplicates), threshold {DEFAULT_THRESHOLD}\n")
+    print(f"{len(test_cases)} test cases ({sum(expected)} duplicates). Tuned settings: "
+          f"TF-IDF only threshold {TFIDF_ONLY_THRESHOLD}; ours TFIDF_WEIGHT {TFIDF_WEIGHT}, "
+          f"threshold {DEFAULT_THRESHOLD}\n")
     print(f"{'Method':28} {'TP':>3} {'FP':>3} {'FN':>3} {'TN':>3} {'Precision':>10} {'Recall':>7} {'F1':>6}")
     for name, predictions in [("Exact match (baseline)", baseline),
                               ("TF-IDF only", tfidf_only),

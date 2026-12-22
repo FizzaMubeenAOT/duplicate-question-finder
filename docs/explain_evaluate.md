@@ -41,7 +41,7 @@ The test questions are **not** in the database (Fizza's import kept them out), s
 
 If a division would be by zero (for example, a method that never says "duplicate"), the number is 0.0, not a crash.
 
-## Results (threshold 0.5, NOT tuned yet)
+## Step 1 results (threshold 0.5, NOT tuned yet)
 
 | Method | TP | FP | FN | TN | Precision | Recall | F1 |
 |---|---|---|---|---|---|---|---|
@@ -84,3 +84,71 @@ If a division would be by zero (for example, a method that never says "duplicate
 .venv\Scripts\python.exe -m eval.evaluate
 ```
 You should see the table above, then the list of mistakes of our method.
+
+---
+
+## Step 2: tuning (`eval/tune.py`) and the final results
+
+### Why we need tuning
+The threshold 0.5 and `TFIDF_WEIGHT` 0.5 were only guesses. But we are **not allowed** to pick them
+by looking at the 56 test cases: that would be like seeing the exam answers before the exam.
+So we use a **different** set of labelled pairs: the **tuning set**.
+
+### The tuning set
+- **2000 pairs** from `questions.csv`: 1000 duplicates + 1000 not (balanced, like the test file)
+- picked at random with a fixed seed (`TUNING_SEED = 8`), so every run picks the same pairs
+- **no** pair that uses a test-case question, checked by question **id** and by **text**
+  (the same rule Fizza's import uses), and no pair with a blank question
+
+### What we try
+- `TFIDF_WEIGHT` from 0.0 to 1.0 (1.0 = TF-IDF only, 0.0 = trigram only)
+- for each weight, every threshold from 0.20 to 0.95
+- we keep the setting with the **highest F1** on the tuning set
+
+### Tuning results (on the 2000 tuning pairs)
+
+| TFIDF_WEIGHT | Best threshold | Precision | Recall | F1 |
+|---|---|---|---|---|
+| 0.0 (trigram only) | 0.37 | 0.633 | 0.931 | 0.754 |
+| 0.1 | 0.36 | 0.630 | 0.949 | 0.757 |
+| 0.2 | 0.37 | 0.636 | 0.942 | 0.760 |
+| **0.3 (chosen)** | **0.40** | 0.653 | 0.911 | **0.761** |
+| 0.4 | 0.40 | 0.653 | 0.906 | 0.759 |
+| 0.5 | 0.39 | 0.648 | 0.917 | 0.759 |
+| 0.6 | 0.37 | 0.636 | 0.929 | 0.755 |
+| 0.7 | 0.37 | 0.633 | 0.922 | 0.751 |
+| 0.8 | 0.33 | 0.614 | 0.945 | 0.744 |
+| 0.9 | 0.33 | 0.613 | 0.934 | 0.740 |
+| 1.0 (TF-IDF only) | 0.32 | 0.610 | 0.934 | 0.738 |
+
+So we set `TFIDF_WEIGHT = 0.3` and `DEFAULT_THRESHOLD = 0.40` in `src/ranker.py`,
+and `TFIDF_ONLY_THRESHOLD = 0.32` in `eval/evaluate.py` (so TF-IDF only also gets a fair, tuned threshold).
+On the tuning set, mixing in the trigram overlap is a little better than TF-IDF only (0.761 vs 0.738).
+
+### Final results on the 56 test cases (run ONCE, after tuning)
+
+| Method | TP | FP | FN | TN | Precision | Recall | F1 |
+|---|---|---|---|---|---|---|---|
+| Exact match (baseline) | 0 | 0 | 28 | 28 | 0.000 | 0.000 | **0.000** |
+| TF-IDF only (threshold 0.32) | 27 | 18 | 1 | 10 | 0.600 | 0.964 | **0.740** |
+| TF-IDF + trigram, ours (0.3 / 0.40) | 23 | 13 | 5 | 15 | 0.639 | 0.821 | **0.719** |
+
+### What the final results say
+1. Both methods are **far better than exact match** (F1 0.72 to 0.74 vs 0.00).
+2. On the test cases, TF-IDF only has a slightly **higher F1** (0.740 vs 0.719), while ours has a
+   higher **precision** (0.639 vs 0.600): ours says "duplicate" less often, and is right more often
+   when it does. TF-IDF only finds more duplicates (recall 0.964) but makes 18 false alarms.
+3. On the tuning set, ours was a little better (0.761 vs 0.738). With only 56 test cases, a difference
+   of 0.02 in F1 is about **one or two cases**, so the two methods are really **about equal** here.
+   We report this honestly and do **not** change our choice after seeing the test results.
+4. The low thresholds (0.32 and 0.40) mean F1 rewards finding most duplicates (high recall),
+   even with some false alarms.
+
+### Check it yourself
+```powershell
+.venv\Scripts\python.exe -m eval.tune
+```
+```powershell
+.venv\Scripts\python.exe -m eval.evaluate
+```
+`eval.tune` takes a few seconds (it reads all of `questions.csv`). You should see the two tables above.

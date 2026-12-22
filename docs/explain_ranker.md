@@ -190,6 +190,8 @@ You should see:
 
 ## Step 3: the threshold decision (`is_duplicate` and `apply_threshold`)
 
+> **Update after tuning (2026-12-21):** the threshold is now **0.40** and `TFIDF_WEIGHT` is **0.3**, chosen by `eval/tune.py` on 2000 other labelled pairs (not the test cases). See `docs/explain_evaluate.md`. The examples below still use the starting guess 0.5.
+
 ### What it does
 A score alone (like 0.562) does not answer the question "is this a duplicate?".
 The **threshold** is the line we draw:
@@ -364,6 +366,8 @@ my 0.306 0.408 0.223
 ---
 
 ## Step 5: the fix: mixing in the trigram score (`final_score`)
+
+> **Update after tuning (2026-12-21):** tuning chose **0.3 x cosine + 0.7 x overlap**. For the demo pair that gives **0.621** (change my password) vs **0.520** (reset my router): still clearly in the right order. The examples below use the starting weight 0.5.
 
 ### The problem
 With TF-IDF alone, on the real Quora data:

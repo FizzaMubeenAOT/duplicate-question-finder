@@ -8,6 +8,7 @@ Run them with:  python -m pytest tests/test_ranker.py -v
 import pytest
 
 from src.ranker import (
+    TFIDF_WEIGHT,
     apply_threshold,
     build_evidence,
     cosine_similarity,
@@ -59,8 +60,13 @@ def test_cosine_is_zero_without_shared_words_and_never_crashes(vector_a, vector_
 # ---------- final_score ----------
 
 def test_final_score_mixes_cosine_and_trigram():
-    assert final_score(0.566, 0.645) == pytest.approx(0.6055)
+    assert final_score(0.566, 0.645, tfidf_weight=0.5) == pytest.approx(0.6055)
     assert final_score(0.4, 0.8, tfidf_weight=0.25) == pytest.approx(0.7)
+
+
+def test_final_score_uses_the_tuned_weight_by_default():
+    expected = TFIDF_WEIGHT * 0.566 + (1 - TFIDF_WEIGHT) * 0.645
+    assert final_score(0.566, 0.645) == pytest.approx(expected)
 
 
 def test_final_score_without_trigram_is_the_cosine():

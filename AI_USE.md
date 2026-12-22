@@ -258,3 +258,20 @@ Every time we use AI help, we add an entry here.
   trigram F1 0.627. I checked TF-IDF only by hand: precision 19/26 = 0.731, recall
   19/28 = 0.679. I read the mistakes, e.g. case 41 (Jamaica vs Canada / Australia) was
   called a duplicate because only one word differs. Ran pytest: 118 passed.
+
+## 2026-12-21 — Rabbania — evaluate step 2: tuning on other labelled pairs
+- What we asked AI: Tune the threshold and TFIDF_WEIGHT without using the test cases. AI wrote
+  eval/tune.py (2000 balanced labelled pairs from questions.csv, none using a test-case question by
+  id or text, fixed seed 8; tries every weight 0.0-1.0 and threshold 0.20-0.95, keeps the best F1)
+  and tests/test_tune.py. Tuning chose TFIDF_WEIGHT 0.3 and threshold 0.40 (F1 0.761); TF-IDF only
+  got threshold 0.32. We set these in src/ranker.py and eval/evaluate.py, then ran the 56 test cases
+  once: TF-IDF only F1 0.740, ours F1 0.719, baseline 0.000. Updated docs/explain_evaluate.md and
+  notes in docs/explain_ranker.md, and one test in tests/test_ranker.py for the new default weight.
+- Files changed: eval/tune.py, eval/evaluate.py, src/ranker.py, tests/test_tune.py,
+  tests/test_ranker.py, docs/explain_evaluate.md, docs/explain_ranker.md, AI_USE.md
+
+- How we verified: Ran python -m eval.tune: it used 2000 pairs (1000 duplicates), none from
+  the test cases. Best setting: TFIDF_WEIGHT 0.3 with threshold 0.40 (F1 0.761); TF-IDF only
+  was best at 0.32 (F1 0.738). Then ran python -m eval.evaluate once: baseline F1 0.000,
+  TF-IDF only 0.740, ours 0.719 (precision 0.639 vs 0.600). I checked ours by hand:
+  precision 23/36 = 0.639, recall 23/28 = 0.821. Ran pytest: 123 passed.
