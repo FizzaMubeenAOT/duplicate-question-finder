@@ -234,3 +234,15 @@ Every time we use AI help, we add an entry here.
   "reset my passwrdz" showed "We skipped these words ... passwrdz" and did not crash.
   My own question "How can I learn Python quickly?" ranked "How can I learn German quickly?"
   as a duplicate (0.707), which is a mistake to write about in results.md.
+
+## 2026-12-21 — Rabbania — pytest tests for tfidf, ranker and my app panel
+- What we asked AI: Write pytest tests for src/tfidf.py, src/ranker.py and my panel in app.py
+  (normal inputs, edge cases, and the "reset vs change" acceptance check using Fizza's real
+  find_candidates), explain them, and write docs/explain_tests_rabbania.md.
+- Files changed: tests/test_tfidf.py, tests/test_ranker.py, tests/test_ranking_panel.py,
+  docs/explain_tests_rabbania.md, AI_USE.md
+
+- How we verified: Ran my 3 test files: 46 passed. Ran all tests: 109 passed
+  (63 of Fizza's + 46 of mine). Then I changed >= to > in is_duplicate on purpose:
+  2 tests failed (test_is_duplicate_with_threshold_half with 0.5 and 0.4999999999999999,
+  "assert False is True"). I changed it back to >= and all tests passed again.
