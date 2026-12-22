@@ -5,5 +5,153 @@ SQLite helpers: open the database file, create the tables,
 save rows and read them back. Every other file uses this one
 to talk to the database, so the data survives an app restart.
 
-Code will be added step by step.
+SQLite stores the whole database in ONE file: data/questions.db
+(the data/ folder and *.db files are in .gitignore, so it is never committed).
 """
+import os
+import sqlite3
+
+
+DEFAULT_DB_PATH = os.path.join("data", "questions.db")
+
+
+# connect
+# What goes in:  the path of the database file (default: data/questions.db).
+# What comes out: an open connection to that SQLite database.
+#                 If the file does not exist yet, SQLite creates it.
+# Tiny example:  conn = connect("data/questions.db")
+def connect(db_path=DEFAULT_DB_PATH):
+    folder = os.path.dirname(db_path)
+    if folder:
+        os.makedirs(folder, exist_ok=True)   # make sure the folder exists
+    return sqlite3.connect(db_path)
+
+
+# create_tables
+# What goes in:  an open connection.
+# What comes out: nothing. It makes our 3 tables if they are not there yet:
+#                 questions     - one row per accepted question
+#                 import_stats  - the counts from the import (name -> number)
+#                 holdout_pairs - the unseen test pairs (kept OUT of the index)
+# Tiny example:  create_tables(conn)   # safe to call many times
+def create_tables(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS questions (
+            question_id    INTEGER PRIMARY KEY,
+            source_pair_id INTEGER NOT NULL,
+            source_column  TEXT    NOT NULL,
+            source_qid     INTEGER NOT NULL,
+            original_text  TEXT    NOT NULL,
+            clean_text     TEXT    NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS import_stats (
+            name  TEXT PRIMARY KEY,
+            value INTEGER NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS holdout_pairs (
+            pair_id      INTEGER PRIMARY KEY,
+            qid1         INTEGER NOT NULL,
+            qid2         INTEGER NOT NULL,
+            question1    TEXT    NOT NULL,
+            question2    TEXT    NOT NULL,
+            is_duplicate INTEGER NOT NULL
+        )
+    """)
+    conn.commit()
+
+
+# save_questions
+# What goes in:  an open connection and the list of questions from collect_questions.
+# What comes out: nothing. Old rows are removed first, so running the import
+#                 again never makes double copies.
+# Tiny example:  save_questions(conn, [{"question_id": 1, "source_pair_id": 0,
+#                    "source_column": "question1", "source_qid": 1,
+#                    "original_text": "Reset my password", "clean_text": "reset my password"}])
+def save_questions(conn, questions):
+    rows = []
+    for q in questions:
+        rows.append((q["question_id"], q["source_pair_id"], q["source_column"],
+                     q["source_qid"], q["original_text"], q["clean_text"]))
+    conn.execute("DELETE FROM questions")
+    conn.executemany("INSERT INTO questions VALUES (?, ?, ?, ?, ?, ?)", rows)
+    conn.commit()
+
+
+# save_stats
+# What goes in:  an open connection and a dictionary of counts.
+# What comes out: nothing. True/False are saved as 1/0.
+# Tiny example:  save_stats(conn, {"accepted": 50000, "skipped_blank": 0})
+def save_stats(conn, stats):
+    conn.execute("DELETE FROM import_stats")
+    for name, value in stats.items():
+        conn.execute("INSERT INTO import_stats VALUES (?, ?)", (name, int(value)))
+    conn.commit()
+
+
+# save_holdout
+# What goes in:  an open connection and the holdout pairs from split_holdout.
+# What comes out: nothing.
+# Tiny example:  save_holdout(conn, [{"id": 7, "qid1": 13, "qid2": 14,
+#                    "question1": "...", "question2": "...", "is_duplicate": 1}])
+def save_holdout(conn, holdout_pairs):
+    rows = []
+    for p in holdout_pairs:
+        rows.append((p["id"], p["qid1"], p["qid2"],
+                     p["question1"], p["question2"], p["is_duplicate"]))
+    conn.execute("DELETE FROM holdout_pairs")
+    conn.executemany("INSERT INTO holdout_pairs VALUES (?, ?, ?, ?, ?, ?)", rows)
+    conn.commit()
+
+
+# load_questions
+# What goes in:  an open connection.
+# What comes out: the list of questions, in question_id order, as dictionaries
+#                 (the same shape that save_questions takes).
+# Tiny example:  load_questions(conn)[0]["clean_text"] -> "reset my password"
+def load_questions(conn):
+    cursor = conn.execute(
+        "SELECT question_id, source_pair_id, source_column, source_qid, "
+        "original_text, clean_text FROM questions ORDER BY question_id"
+    )
+    questions = []
+    for row in cursor:
+        questions.append({
+            "question_id": row[0],
+            "source_pair_id": row[1],
+            "source_column": row[2],
+            "source_qid": row[3],
+            "original_text": row[4],
+            "clean_text": row[5],
+        })
+    return questions
+
+
+# load_stats
+# What goes in:  an open connection.
+# What comes out: a dictionary of the saved counts.
+# Tiny example:  load_stats(conn)["accepted"] -> 50000
+def load_stats(conn):
+    cursor = conn.execute("SELECT name, value FROM import_stats")
+    return {name: value for name, value in cursor}
+
+
+# load_holdout
+# What goes in:  an open connection.
+# What comes out: the holdout pairs as dictionaries, in pair_id order.
+# Tiny example:  len(load_holdout(conn)) -> 60
+def load_holdout(conn):
+    cursor = conn.execute(
+        "SELECT pair_id, qid1, qid2, question1, question2, is_duplicate "
+        "FROM holdout_pairs ORDER BY pair_id"
+    )
+    pairs = []
+    for row in cursor:
+        pairs.append({
+            "id": row[0], "qid1": row[1], "qid2": row[2],
+            "question1": row[3], "question2": row[4], "is_duplicate": row[5],
+        })
+    return pairs
