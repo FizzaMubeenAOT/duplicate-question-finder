@@ -317,3 +317,19 @@ Every time we use AI help, we add an entry here.
 - Files changed: README.md, AI_USE.md
 
 - How we verified: Read the new sections in the preview; names, roll numbers and file list are correct. Checked the acceptance numbers match docs/explain_ranker.md (0.621 vs 0.520). Ran python -m pytest: 123 passed.
+
+## 2026-12-21 — Rabbania — save evaluation results in SQLite
+- What we asked AI: Save the evaluation results in SQLite so they survive a restart (teacher's
+  rule 3). AI added the evaluation_results table and save_evaluation / load_evaluation to
+  src/db.py (shared; Fizza's tables and functions not changed), make_result and
+  save_results_to_database to eval/evaluate.py, and a sidebar box "Evaluation results (saved in
+  the database)" to app.py (shared). New tests in tests/test_save_results.py (7 tests, including
+  close-and-reopen). Updated README (test count, db tables, evaluation note) and
+  docs/explain_evaluate.md (Step 3). All 130 tests pass.
+- Files changed: src/db.py, eval/evaluate.py, app.py, tests/test_save_results.py, README.md,
+  docs/explain_evaluate.md, AI_USE.md
+
+- How we verified: Ran python -m eval.evaluate: it printed "Saved to data\questions.db
+  (table evaluation_results)". Opened the app: the sidebar box showed the 3 methods
+  (F1 0.740, 0.719, 0.000). Stopped the app with Ctrl+C and started it again: the results
+  were still there. Ran python -m pytest: 130 passed.

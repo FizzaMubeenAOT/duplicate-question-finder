@@ -19,6 +19,7 @@ Run it with:  python -m eval.evaluate
 """
 import csv
 import os
+from datetime import datetime
 
 from src import db
 from src.ranker import (
@@ -141,10 +142,41 @@ def load_idf_from_database():
     return compute_idf([tokenise(question["original_text"]) for question in questions])
 
 
+# make_result
+# What goes in:  the method name, its threshold and TF-IDF weight (None if it has none),
+#                its predictions, the expected answers, and the date and time of the run.
+# What comes out: one dictionary with everything we save for that method:
+#                 the 4 counts, precision, recall, f1, and the settings.
+# Tiny example:  make_result("TF-IDF only", 0.32, 1.0, [True, False], [1, 1], "2026-12-21 22:10")
+#                -> {"method": "TF-IDF only", "threshold": 0.32, "tfidf_weight": 1.0,
+#                    "tp": 1, "fp": 0, "fn": 1, "tn": 0, "precision": 1.0, "recall": 0.5,
+#                    "f1": 0.667, "run_at": "2026-12-21 22:10"}
+def make_result(method, threshold, tfidf_weight, predictions, expected, run_at):
+    counts = count_outcomes(predictions, expected)
+    precision, recall, f1 = precision_recall_f1(counts)
+    result = {"method": method, "threshold": threshold, "tfidf_weight": tfidf_weight,
+              "precision": precision, "recall": recall, "f1": f1, "run_at": run_at}
+    result.update(counts)
+    return result
+
+
+# save_results_to_database
+# What goes in:  the list of results from make_result, and the database path.
+# What comes out: nothing. It saves them in the evaluation_results table, so they are
+#                 still there after the app (or the computer) restarts.
+# Tiny example:  save_results_to_database([result1, result2, result3])
+def save_results_to_database(results, db_path=None):
+    conn = db.connect(db_path or db.DEFAULT_DB_PATH)
+    db.create_tables(conn)
+    db.save_evaluation(conn, results)
+    conn.close()
+
+
 # main
 # What goes in:  nothing.
-# What comes out: nothing. It scores every test case with the 3 methods and prints
-#                 precision, recall and F1 for each, and the mistakes of our method.
+# What comes out: nothing. It scores every test case with the 3 methods, prints
+#                 precision, recall and F1 for each, saves them in SQLite, and prints
+#                 the mistakes of our method.
 def main():
     if not os.path.exists(db.DEFAULT_DB_PATH):
         print("No database found. Please run this first: python -m src.import_data")
@@ -168,14 +200,20 @@ def main():
     print(f"{len(test_cases)} test cases ({sum(expected)} duplicates). Tuned settings: "
           f"TF-IDF only threshold {TFIDF_ONLY_THRESHOLD}; ours TFIDF_WEIGHT {TFIDF_WEIGHT}, "
           f"threshold {DEFAULT_THRESHOLD}\n")
+    run_at = datetime.now().strftime("%Y-%m-%d %H:%M")
+    results = [
+        make_result("Exact match (baseline)", None, None, baseline, expected, run_at),
+        make_result("TF-IDF only", TFIDF_ONLY_THRESHOLD, 1.0, tfidf_only, expected, run_at),
+        make_result("TF-IDF + trigram (ours)", DEFAULT_THRESHOLD, TFIDF_WEIGHT, ours, expected, run_at),
+    ]
+
     print(f"{'Method':28} {'TP':>3} {'FP':>3} {'FN':>3} {'TN':>3} {'Precision':>10} {'Recall':>7} {'F1':>6}")
-    for name, predictions in [("Exact match (baseline)", baseline),
-                              ("TF-IDF only", tfidf_only),
-                              ("TF-IDF + trigram (ours)", ours)]:
-        counts = count_outcomes(predictions, expected)
-        precision, recall, f1 = precision_recall_f1(counts)
-        print(f"{name:28} {counts['tp']:>3} {counts['fp']:>3} {counts['fn']:>3} {counts['tn']:>3} "
-              f"{precision:>10.3f} {recall:>7.3f} {f1:>6.3f}")
+    for r in results:
+        print(f"{r['method']:28} {r['tp']:>3} {r['fp']:>3} {r['fn']:>3} {r['tn']:>3} "
+              f"{r['precision']:>10.3f} {r['recall']:>7.3f} {r['f1']:>6.3f}")
+
+    save_results_to_database(results)
+    print(f"\nSaved to {db.DEFAULT_DB_PATH} (table evaluation_results), so the app can show them.")
 
     print("\nMistakes of our method (TF-IDF + trigram):")
     for case, predicted in zip(test_cases, ours):

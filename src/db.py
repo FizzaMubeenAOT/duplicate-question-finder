@@ -29,10 +29,11 @@ def connect(db_path=DEFAULT_DB_PATH):
 
 # create_tables
 # What goes in:  an open connection.
-# What comes out: nothing. It makes our 3 tables if they are not there yet:
-#                 questions     - one row per accepted question
-#                 import_stats  - the counts from the import (name -> number)
-#                 holdout_pairs - the unseen test pairs (kept OUT of the index)
+# What comes out: nothing. It makes our 4 tables if they are not there yet:
+#                 questions          - one row per accepted question
+#                 import_stats       - the counts from the import (name -> number)
+#                 holdout_pairs      - the unseen test pairs (kept OUT of the index)
+#                 evaluation_results - the scores from eval/evaluate.py (one row per method)
 # Tiny example:  create_tables(conn)   # safe to call many times
 def create_tables(conn):
     conn.execute("""
@@ -59,6 +60,21 @@ def create_tables(conn):
             question1    TEXT    NOT NULL,
             question2    TEXT    NOT NULL,
             is_duplicate INTEGER NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS evaluation_results (
+            method       TEXT    PRIMARY KEY,
+            threshold    REAL,
+            tfidf_weight REAL,
+            tp           INTEGER NOT NULL,
+            fp           INTEGER NOT NULL,
+            fn           INTEGER NOT NULL,
+            tn           INTEGER NOT NULL,
+            precision    REAL    NOT NULL,
+            recall       REAL    NOT NULL,
+            f1           REAL    NOT NULL,
+            run_at       TEXT    NOT NULL
         )
     """)
     conn.commit()
@@ -155,3 +171,37 @@ def load_holdout(conn):
             "question1": row[3], "question2": row[4], "is_duplicate": row[5],
         })
     return pairs
+
+
+# The columns of one evaluation result, in the order they are saved.
+EVALUATION_COLUMNS = ["method", "threshold", "tfidf_weight", "tp", "fp", "fn", "tn",
+                      "precision", "recall", "f1", "run_at"]
+
+
+# save_evaluation
+# What goes in:  an open connection and a list of results, one dictionary per method,
+#                with the keys in EVALUATION_COLUMNS (threshold and tfidf_weight may be None).
+# What comes out: nothing. Old rows are removed first, so the table always holds the
+#                 LATEST run, and running the evaluation again never makes double copies.
+# Tiny example:  save_evaluation(conn, [{"method": "Exact match (baseline)", "threshold": None,
+#                    "tfidf_weight": None, "tp": 0, "fp": 0, "fn": 28, "tn": 28,
+#                    "precision": 0.0, "recall": 0.0, "f1": 0.0, "run_at": "2026-12-21 22:10"}])
+def save_evaluation(conn, results):
+    rows = []
+    for result in results:
+        rows.append(tuple(result[column] for column in EVALUATION_COLUMNS))
+    conn.execute("DELETE FROM evaluation_results")
+    conn.executemany("INSERT INTO evaluation_results VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+    conn.commit()
+
+
+# load_evaluation
+# What goes in:  an open connection.
+# What comes out: the saved results as dictionaries (the same shape save_evaluation takes),
+#                 best F1 first. An empty list if the evaluation was never run.
+# Tiny example:  load_evaluation(conn)[0]["f1"] -> 0.740
+def load_evaluation(conn):
+    cursor = conn.execute(
+        "SELECT " + ", ".join(EVALUATION_COLUMNS) + " FROM evaluation_results ORDER BY f1 DESC"
+    )
+    return [dict(zip(EVALUATION_COLUMNS, row)) for row in cursor]
