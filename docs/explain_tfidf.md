@@ -120,17 +120,17 @@ IDF(word) = log( (1 + number of questions) / (1 + questions that have the word) 
 | router | 1 | log(4 / 2) + 1 | **1.69** |
 
 ### Real numbers from our Quora dataset
-537,366 different questions, 87,409 different words. It took about 3 seconds.
+The 50,000 questions in our database, 25,024 different words. The app uses these numbers.
 
 | Word | IDF |
 |---|---|
 | the | 1.97 (the most common word, so the lowest weight) |
-| how | 2.40 |
-| my | 3.62 |
-| change | 6.05 |
-| password | 7.38 |
-| reset | 8.33 |
-| router | 8.56 |
+| how | 2.34 |
+| my | 3.59 |
+| change | 6.06 |
+| password | 6.70 |
+| reset | 7.85 |
+| router | 9.11 |
 
 ### Edge cases (never crash)
 
@@ -277,9 +277,9 @@ Question: `"reset my password"` (TF = 1/3 for each word)
 
 | Word | IDF (real) | TF-IDF |
 |---|---|---|
-| reset | 8.33 | **2.78** |
-| my | 3.62 | **1.21** |
-| password | 7.38 | **2.46** |
+| reset | 7.85 | **2.617** |
+| my | 3.59 | **1.198** |
+| password | 6.70 | **2.234** |
 
 ### Edge cases (never crash)
 

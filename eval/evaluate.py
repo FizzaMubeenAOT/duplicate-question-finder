@@ -28,9 +28,9 @@ from src.ranker import (
     cosine_similarity,
     final_score,
     is_duplicate,
+    trigram_overlap,
 )
 from src.tfidf import compute_idf, tfidf_vector, tokenise
-from src.trigram_index import make_trigrams, shared_trigrams
 
 TEST_CASES_PATH = os.path.join("eval", "test_cases.csv")
 
@@ -64,25 +64,12 @@ def exact_match(question1, question2):
     return question1.lower().strip() == question2.lower().strip()
 
 
-# trigram_overlap
-# What goes in:  two questions.
-# What comes out: the trigram overlap from 0 to 1, the SAME formula as Fizza's
-#                 find_candidates: 2 x shared trigrams / (trigrams in 1 + trigrams in 2).
-#                 If neither question has trigrams, it gives back 0.0.
-# Tiny example:  trigram_overlap("reset my password", "change my password") -> 0.645
-def trigram_overlap(question1, question2):
-    total = len(make_trigrams(question1)) + len(make_trigrams(question2))
-    if total == 0:
-        return 0.0
-    return 2 * len(shared_trigrams(question1, question2)) / total
-
-
 # pair_scores
 # What goes in:  two questions and the IDF dictionary.
 # What comes out: two scores for the pair: the TF-IDF cosine, and our final
 #                 score (cosine mixed with the trigram overlap).
 # Tiny example:  pair_scores("reset my password", "change my password", idf)
-#                -> (0.566, 0.605)        (with the real IDF)
+#                -> (0.544, 0.615)        (with the real IDF)
 def pair_scores(question1, question2, idf):
     cosine = cosine_similarity(tfidf_vector(tokenise(question1), idf),
                                tfidf_vector(tokenise(question2), idf))

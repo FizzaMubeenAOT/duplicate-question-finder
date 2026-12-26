@@ -1,0 +1,203 @@
+/* The look of app.py that Streamlit has no setting for: the header, the marked words, the
+   cards and the list. st.container(key="header") gets the class "st-key-header".
+   The main colours are in .streamlit/config.toml. */
+
+/* The header is a baby pink band with small white hearts. The band itself is in ::before,
+   because it must be as wide as the window. */
+[data-testid="stMain"] { overflow-x: hidden; }
+[data-testid="stMainBlockContainer"] { padding-top: 0; }
+[data-testid="stHeader"] { background: transparent; pointer-events: none; }
+.st-key-header {
+    position: relative;
+    isolation: isolate;
+    padding: 1.25rem 0 2.75rem;
+    margin-bottom: 1rem;
+}
+.st-key-header::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 100vw;
+    transform: translateX(-50%);
+    background: #FFD1DC url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='90'%3E%3Cg fill='%23FFFFFF' fill-opacity='.55'%3E%3Cpath id='a' d='M20 26C13 20.5 11.500 17 13.500 13.800C15.300 11 18.700 11.500 20 14.300C21.300 11.500 24.700 11 26.500 13.800C28.500 17 27 20.500 20 26Z'/%3E%3Cpath d='M80 71C73 65.500 71.500 62 73.500 58.800C75.300 56 78.700 56.500 80 59.300C81.300 56.500 84.700 56 86.500 58.800C88.500 62 87 65.500 80 71Z'/%3E%3C/g%3E%3C/svg%3E") center top;
+}
+
+/* The logo, the big project name, and dark pink text (easy to read on baby pink). */
+/* No "full screen" button on the logo. */
+.st-key-header [data-testid="stElementToolbar"] { display: none; }
+.st-key-header h1 {
+    color: #8A1C4A;
+    font-size: clamp(2.1rem, 8vw, 3.25rem);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    padding: 0 0 0.75rem;
+}
+.st-key-header [data-testid="stMarkdownContainer"] p { color: #8A1C4A; }
+
+/* The menu: the open page is a dark pink button. */
+.st-key-menu a { border-radius: 999px; padding: 0.35rem 1.1rem; background: transparent; }
+.st-key-menu a:hover { background: #FFF5F8; }
+.st-key-menu .st-key-open-page a { background: #C2326F; }
+.st-key-header .st-key-open-page a p { color: #FFFFFF; }
+
+/* The search box: one white bar with the text and the button inside. */
+.st-key-header [data-testid="stForm"] {
+    background: #FFFFFF;
+    border: none;
+    padding: 0.4rem;
+}
+.st-key-header [data-testid="stTextInputRootElement"] {
+    background: #FFFFFF;
+    border-color: transparent;
+}
+.st-key-header [data-testid="stTextInputRootElement"]:focus-within { border-color: #C2326F; }
+.st-key-header input { background: #FFFFFF; font-size: 1.05rem; }
+.st-key-header [data-testid="InputInstructions"] { display: none; }
+.st-key-header [data-testid="stForm"] button p { color: #FFFFFF; }
+
+/* The example buttons: light and round, with a thin line around them. */
+.st-key-examples button {
+    background: #FFF5F8;
+    border-color: #E79ABB;
+    border-radius: 999px;
+}
+.st-key-examples button:hover, .st-key-examples button:focus-visible {
+    background: #FFFFFF;
+    border-color: #C2326F;
+}
+
+/* The two questions side by side. Pink = the same word, purple = a different word.
+   Purple words also have a line under them, for people who cannot see the colours well. */
+mark { border-radius: 4px; padding: 0.05rem 0.3rem; }
+mark.same { background: #FFE4EE; color: #8A1C4A; }
+mark.different { background: #ECE6FB; color: #4B2E83; border-bottom: 2px solid #7C5CC4; }
+.question { font-size: 1.15rem; line-height: 1.9; margin: 0; overflow-wrap: anywhere; }
+.legend { font-size: 0.875rem; line-height: 2; margin: 0; color: #7A5A68; }
+
+.question-label { font-size: 0.875rem; margin: 0; color: #7A5A68; }
+
+/* The score ring: pink as far as the score, and a black mark at our threshold. */
+.ring {
+    --colour: #C2326F;
+    position: relative;
+    width: 8rem;
+    height: 8rem;
+    margin: 0 auto;
+    border-radius: 50%;
+    background: conic-gradient(var(--colour) var(--fill), #F3CFDD 0);
+    display: grid;
+    place-items: center;
+}
+.ring.no { --colour: #7C5CC4; }
+.ring::before { content: ""; position: absolute; inset: 0.65rem; border-radius: 50%; background: #FFFFFF; }
+.ring-number { position: relative; font-size: 1.6rem; font-weight: 600; }
+.ring-line { position: absolute; inset: 0; }
+.ring-line::before {
+    content: "";
+    position: absolute;
+    left: calc(50% - 1px);
+    top: -0.2rem;
+    width: 3px;
+    height: 1.05rem;
+    background: #3D2430;
+}
+.ring-text { font-size: 0.875rem; text-align: center; color: #7A5A68; margin: 0.5rem 0 0; }
+
+/* Big numbers with a small label. They look the same as st.metric. */
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1rem; }
+.number-label { display: block; font-size: 0.875rem; line-height: 1.8; }
+.number-value { display: block; font-size: 1.6rem; font-weight: 600; line-height: 1.35; }
+.number:last-child .number-value { color: #C2326F; }
+.helped { margin: 1rem 0 0; line-height: 2; }
+.pieces { font-family: monospace; font-size: 0.875rem; overflow-wrap: anywhere; }
+
+/* The start page: three small cards. */
+h2.how { font-size: 1.25rem; padding: 0 0 1rem; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
+.step { background: #FFFFFF; border: 1px solid #F3CFDD; border-radius: 20px; padding: 1.25rem; }
+.step h3 { font-size: 1rem; margin: 0; padding: 0.75rem 0 0.25rem; }
+.step p { font-size: 0.875rem; color: #7A5A68; margin: 0 0 1rem; }
+.step-number {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: #FFE4EE;
+    color: #8A1C4A;
+    font-weight: 600;
+}
+
+/* The cards: white boxes on a light page. Every card has a key that starts with "card-". */
+[data-testid="stApp"] { background: #FFF5F8; }
+[class*="st-key-card-"] { background: #FFFFFF; border-radius: 20px; padding: 1.5rem; }
+[class*="st-key-card-"] h2 { font-size: 1.25rem; padding: 0 0 0.5rem; }
+[class*="st-key-card-closer-"] { border: 2px solid #C2326F; }
+[class*="st-key-card-"] [data-testid="stMetricValue"] { font-size: 1.6rem; font-weight: 600; }
+
+/* One line of the calculation: the words on the left, the number on the right. */
+.sum {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.55rem 0;
+    border-top: 1px solid #F6E1EA;
+}
+
+/* One line of "More matches": rank, question, bar, score, decision. */
+.match {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr) 9rem 3rem 7.5rem;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.8rem 0;
+    border-top: 1px solid #F6E1EA;
+}
+.match .rank { color: #7A5A68; }
+.match-question { overflow-wrap: anywhere; }
+.match-score { font-weight: 600; }
+.bar { position: relative; display: block; height: 0.5rem; border-radius: 4px; background: #F6E1EA; }
+.fill { display: block; height: 100%; border-radius: 4px; background: #C2326F; }
+.bar.no .fill { background: #7C5CC4; }
+.line { position: absolute; top: -0.3rem; width: 2px; height: 1.1rem; background: #3D2430; }
+.decision {
+    border-radius: 8px;
+    padding: 0.15rem 0.5rem;
+    font-size: 0.875rem;
+    text-align: center;
+    background: #FFE4EE;
+    color: #8A1C4A;
+}
+.decision.no { background: #ECE6FB; color: #4B2E83; }
+
+/* One line on the Evaluation page: method, bar, F1 score. Our method has the dark bar. */
+.method {
+    display: grid;
+    grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr) 3rem;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.8rem 0;
+    border-top: 1px solid #F6E1EA;
+}
+.method.ours { font-weight: 600; }
+.method.other .fill { background: #E79ABB; }
+
+/* The Compare page: three white boxes in the header, and two cards. */
+.st-key-compare-form { max-width: 40rem; margin: 0 auto; }
+.st-key-header .st-key-compare-form [data-testid="stForm"] { background: transparent; padding: 0; }
+.compare-top { display: flex; justify-content: space-between; min-height: 1.8rem; color: #7A5A68; }
+.compare-score { font-size: 2.1rem; font-weight: 600; line-height: 1.3; margin: 0.25rem 0 0.75rem; }
+.sum.first { margin-top: 1.25rem; }
+p.pieces { margin: 0; line-height: 1.8; }
+
+/* On a small screen (a phone), the bar goes under the question. */
+@media (max-width: 640px) {
+    .match { grid-template-columns: 1.5rem minmax(0, 1fr) 3rem; }
+    .match .rank { grid-row: 1; }
+    .match-question { grid-column: 2 / 4; }
+    .match .bar { grid-column: 2; }
+    .match .decision { grid-column: 2; justify-self: start; }
+}

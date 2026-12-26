@@ -79,17 +79,17 @@ and case 30, "**reduce** weight" vs "**losing** weight", is mistake 2 again.)
 ## 4. Improvement we tried: mixing in the trigram overlap
 
 **The problem.** With TF-IDF alone, the demo pair almost tied:
-"reset my password" scored **0.566** vs "change my password" and **0.565** vs "reset my router".
+"reset my password" scored **0.544** vs "change my password" and **0.543** vs "reset my router".
 "reset" is a rare word, so sharing it counted as much as sharing "password".
 
 **What we tried** (all hand-written, measured on the real data):
 
 | Method | change my password | reset my router | Result |
 |---|---|---|---|
-| TF-IDF only | 0.566 | 0.565 | almost a tie |
-| Remove common words ("my", "the", ...) | 0.513 | 0.522 | worse: the wrong one wins |
-| Hand-made synonym list (change = reset) | 1.000 | 0.565 | works, but only for words on our list |
-| **Mix with the trigram overlap (chosen)** | **0.621** | **0.520** | clear gap; works for every question |
+| TF-IDF only | 0.544 | 0.543 | almost a tie |
+| Remove common words ("my", "the", ...) | 0.481 | 0.496 | worse: the wrong one wins |
+| Hand-made synonym list (change = reset) | 1.000 | 0.543 | works, but only for words on our list |
+| **Mix with the trigram overlap (chosen)** | **0.615** | **0.513** | clear gap; works for every question |
 
 The trigram overlap (Fizza's formula: 2 x shared trigrams / all trigrams of both) sees that the long
 word "password" shares many more letters than the short word "reset" (overlap 0.645 vs 0.500).

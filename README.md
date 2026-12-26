@@ -28,15 +28,15 @@ by hand in plain Python (no scikit-learn or other similarity libraries):
 **duplicate**. Both numbers were tuned on separate labelled pairs (see Evaluation).
 
 **Evidence shown in the app:** shared trigrams, number of candidates, shared words with their
-TF-IDF weights and how much each word adds to the cosine, the cosine score, the trigram overlap,
+TF-IDF weights and how much each word adds to the cosine, the different words, the cosine score, the trigram overlap,
 the final score, and whether it crossed the threshold.
 
 **Acceptance check** (with the IDF of our 50,000 questions):
 
 | Your question | Compared with | TF-IDF cosine | Trigram overlap | Final score |
 |---|---|---|---|---|
-| reset my password | **change my password** | 0.566 | 0.645 | **0.621** (higher) |
-| reset my password | reset my router | 0.565 | 0.500 | 0.520 (lower) |
+| reset my password | **change my password** | 0.544 | 0.645 | **0.615** (higher) |
+| reset my password | reset my router | 0.543 | 0.500 | 0.513 (lower) |
 
 The shared evidence is "my" + "password" for the first pair and "reset" + "my" for the second;
 the long shared word "password" matches more trigrams, so the first pair wins.
@@ -45,7 +45,11 @@ This is checked automatically by `tests/test_ranker.py` and `tests/test_trigram.
 ## Project layout
 
 ```
-app.py                   Streamlit app: candidate panel (trigrams) + score-and-rank panel (TF-IDF)
+app.py                   Streamlit app: three pages: Search (the answer and its evidence), Compare
+                         (which of two questions is closer) and Evaluation
+style.css                the look of the header, the marked words, the cards and the list
+logo.svg                 the logo (two speech bubbles that overlap)
+.streamlit/config.toml   the colours and text sizes of the app
 requirements.txt         pinned packages: pandas, streamlit, pytest
 src/db.py                SQLite helpers (tables: questions, import_stats, holdout_pairs,
                          evaluation_results)
@@ -58,7 +62,7 @@ eval/test_cases.csv      56 unseen labelled pairs (never used for tuning)
 eval/tune.py             chooses the threshold and weight on other labelled pairs
 eval/evaluate.py         baseline vs our method: precision, recall, F1
 eval/results.md          scores, two mistakes with why, improvements
-tests/                   130 pytest tests (normal inputs, edge cases, persistence)
+tests/                   173 pytest tests (normal inputs, edge cases, persistence)
 docs/explain_*.md        plain-English explanation of each feature
 AI_USE.md                log of how we used AI and how we checked its work
 data/                    put questions.csv here; data/questions.db is made by the import
@@ -109,7 +113,7 @@ python -m pip install -r requirements.txt
 python -m pytest
 ```
 
-You should see `130 passed`. The tests do not need the Kaggle file.
+You should see `173 passed`. The tests do not need the Kaggle file.
 
 **Then:** download the dataset, import it, and run the app (the next three sections, in order).
 
@@ -172,7 +176,12 @@ Run the import first (see above), then:
 python -m streamlit run app.py
 ```
 
-Your browser opens the page. Type a question and click **Search**.
+Your browser opens the page. Type a question and click **Search**, or click one of the examples.
+The best match and the decision are at the top, and the evidence is in the three cards below.
+Click **Show all ...** in a card to open its tables.
+
+The **Compare** page (menu at the top) already has our example in the boxes: "reset my password"
+is closer to "change my password" (0.615) than to "reset my router" (0.513).
 The first start takes a few seconds, because the app builds the trigram index.
 Press Ctrl+C in the terminal to stop the app.
 
@@ -193,8 +202,8 @@ python -m eval.evaluate
 This scores the 56 unseen pairs in `eval/test_cases.csv` (28 duplicates, 28 not) with three methods
 and prints precision, recall and F1 for each, followed by the pairs our method got wrong.
 The scores are also **saved in SQLite** (table `evaluation_results` in `data/questions.db`),
-so they survive a restart: the app shows them in the sidebar under
-**Evaluation results (saved in the database)**.
+so they survive a restart: start the app and click **Evaluation**
+in the menu at the top.
 
 | Method | Precision | Recall | F1 |
 |---|---|---|---|
