@@ -1,0 +1,29 @@
+# Colours and text sizes of the app. Streamlit reads this file by itself when the app starts.
+
+[client]
+# Hide the "Deploy" button and the other tools for developers.
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#C2326F"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#FFF5F8"
+textColor = "#3D2430"
+borderColor = "#F3CFDD"
+baseRadius = "14px"
+headingFontSizes = ["2rem", "1.5rem", "1.25rem"]
+headingFontWeights = 600
+
+# Pink means "same" or "duplicate". Purple means "different" or "not a duplicate".
+# Streamlit draws its "success" box in green and its "info" box in blue, so we give those two
+# names our pink colours.
+blueColor = "#C2326F"
+blueBackgroundColor = "#FFE4EE"
+blueTextColor = "#8A1C4A"
+greenColor = "#C2326F"
+greenBackgroundColor = "#FFE4EE"
+greenTextColor = "#8A1C4A"
+violetColor = "#7C5CC4"
+violetBackgroundColor = "#ECE6FB"
+violetTextColor = "#4B2E83"

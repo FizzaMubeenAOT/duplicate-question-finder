@@ -22,7 +22,7 @@ The test questions are **not** in the database (Fizza's import kept them out), s
 |---|---|
 | `load_test_cases(path)` | reads the CSV into a list of dictionaries |
 | `exact_match(q1, q2)` | the baseline: `q1.lower().strip() == q2.lower().strip()` |
-| `trigram_overlap(q1, q2)` | Fizza's overlap formula for one pair: 2 x shared / (trigrams in 1 + trigrams in 2) |
+| `trigram_overlap(q1, q2)` | (in `src/ranker.py`, the Compare page uses it too) Fizza's overlap formula for one pair: 2 x shared / (trigrams in 1 + trigrams in 2) |
 | `pair_scores(q1, q2, idf)` | gives (cosine, final score) for one pair |
 | `count_outcomes(predictions, expected)` | counts TP, FP, FN, TN |
 | `precision_recall_f1(counts)` | turns the counts into precision, recall and F1 |
@@ -180,18 +180,18 @@ The baseline has no threshold or weight, so SQLite stores `NULL` there (Python's
 | `save_results_to_database(results)` | `eval/evaluate.py` | opens the database, makes sure the table is there, saves |
 | `save_evaluation(conn, results)` | `src/db.py` | deletes the old rows, then inserts the new ones (never double copies) |
 | `load_evaluation(conn)` | `src/db.py` | reads them back, best F1 first |
-| `show_saved_evaluation(db_path)` | `app.py` | draws them in the sidebar box **Evaluation results (saved in the database)** |
+| `show_saved_evaluation(db_path)` | `app.py` | draws them on the **Evaluation** page |
 
 ### Worked example
 1. Run `python -m eval.evaluate`. The last lines say:
    `Saved to data\questions.db (table evaluation_results), so the app can show them.`
-2. Start the app: the sidebar box shows the 3 methods with precision, recall, F1 and "Last run".
-3. Stop the app (Ctrl+C) and start it again: the box still shows them, because the app
+2. Start the app and click **Evaluation** in the side panel (no search needed). It shows the 3 methods with precision, recall, F1 and "Last run".
+3. Stop the app (Ctrl+C) and start it again: the page still shows them, because the app
    **reads them from the database file** every time, not from memory.
 
 ### Edge case
 - **The evaluation was never run** (or the database is older and has no table yet):
-  the app does not crash. The box says *"No evaluation saved yet. Run: `python -m eval.evaluate`"*.
+  the app does not crash. The page says *"No evaluation saved yet. Run: `python -m eval.evaluate`"*.
   (`create_tables` uses `CREATE TABLE IF NOT EXISTS`, so it adds the missing table safely.)
 
 ### Tests (`tests/test_save_results.py`)

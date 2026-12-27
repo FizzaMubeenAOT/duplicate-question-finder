@@ -1,7 +1,7 @@
 """
 test_ranking_panel.py  (RABBANIA)
 
-Automated tests for Rabbania's panel in app.py ("Step 2: Score and rank").
+Automated tests for Rabbania's part in app.py (the card "Why this score?").
 Streamlit's AppTest opens the page without a browser, types into the box and
 clicks the button, like a real user.
 
@@ -55,7 +55,7 @@ def test_ranking_panel_puts_change_my_password_first(small_database):
     page = search_page("reset my password")
 
     assert not page.exception
-    assert page.header[1].value == "Step 2: Score and rank (TF-IDF + cosine)"
+    assert page.header[2].value == "Why this score?"
     table = page.dataframe[1].value                   # dataframe[0] is Fizza's table
     assert list(table["Question"]) == ["change my password", "reset my router"]
     assert table["Final score"][0] > table["Final score"][1]

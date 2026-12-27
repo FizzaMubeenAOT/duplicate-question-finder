@@ -13,9 +13,11 @@ from src.ranker import (
     build_evidence,
     cosine_similarity,
     final_score,
+    find_extra_words,
     find_shared_words,
     find_unknown_words,
     is_duplicate,
+    mark_words,
     rank_candidates,
     vector_length,
 )
@@ -157,3 +159,45 @@ def test_build_evidence_never_crashes_on_bad_input(query, candidate):
     assert evidence["score"] == 0.0
     assert evidence["shared_words"] == []
     assert evidence["is_duplicate"] is False
+
+
+# ---------- find_extra_words ----------
+
+def test_find_extra_words_puts_the_rarest_word_first():
+    idf = {"my": 3.59, "canada": 7.12, "trip": 6.0}
+    assert find_extra_words(["my", "canada", "my", "trip"], ["trip"], idf) == ["canada", "my"]
+    assert find_extra_words(["my", "xyzzy", "canada"], [], idf) == ["xyzzy", "canada", "my"]
+    assert find_extra_words([], ["trip"], idf) == []
+    assert find_extra_words(["trip"], ["trip"], idf) == []
+
+
+def test_build_evidence_lists_the_different_words_of_both_questions():
+    evidence = build_evidence("reset my password", "change my password", TINY_IDF)
+    assert evidence["only_in_query"] == ["reset"]
+    assert evidence["only_in_candidate"] == ["change"]
+
+
+def test_every_word_is_either_shared_or_different():
+    query, candidate = "reset my wifi password", "change my password now"
+    evidence = build_evidence(query, candidate, TINY_IDF)
+    shared = {item["word"] for item in evidence["shared_words"]}
+    assert shared | set(evidence["only_in_query"]) == set(tokenise(query))
+    assert shared | set(evidence["only_in_candidate"]) == set(tokenise(candidate))
+
+
+# ---------- mark_words ----------
+
+def test_mark_words_marks_same_and_different_words():
+    assert mark_words("Reset my cat?", ["my", "dog"]) == [
+        ("Reset", "different"), (" ", ""), ("my", "same"), (" ", ""),
+        ("cat", "different"), ("?", "")]
+
+
+@pytest.mark.parametrize("text", [
+    "Can't I use 70k-80k laptops?", "What’s   new\n in C++ & <b>?", "?!", "", "'' ok", "café ñ 東京 now"])
+def test_mark_words_keeps_the_text_and_agrees_with_tokenise(text):
+    marked = mark_words(text, [])
+    assert "".join(piece for piece, kind in marked) == text
+    words = [word for piece, kind in marked if kind for word in tokenise(piece)]
+    assert words == tokenise(text)
+    assert all(kind == "same" for piece, kind in mark_words(text, tokenise(text)) if kind)

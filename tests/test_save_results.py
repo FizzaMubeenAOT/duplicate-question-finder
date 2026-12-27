@@ -11,6 +11,7 @@ import os
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
+from streamlit.util import calc_hash
 
 from eval.evaluate import make_result, save_results_to_database
 from src import db
@@ -76,7 +77,21 @@ def test_save_results_to_database_writes_the_table(tmp_path):
     conn.close()
 
 
-# ---------- the sidebar box in the app ----------
+# ---------- the Evaluation page in the app ----------
+
+# open_evaluation_page
+# What goes in:  nothing.
+# What comes out: the Evaluation page, after a fresh start of the app.
+#                 AppTest has no tool to click on our menu, so we give it the page's id
+#                 (Streamlit makes the id from the url_path "evaluation").
+def open_evaluation_page():
+    page = AppTest.from_file(APP_FILE, default_timeout=60).run()
+    page._page_hash = calc_hash("evaluation")
+    page = page.run()
+    assert not page.exception
+    assert len(page.text_input) == 0                  # no search box, so it is the other page
+    return page
+
 
 @pytest.fixture
 def app_database(tmp_path, monkeypatch):
@@ -94,13 +109,20 @@ def app_database(tmp_path, monkeypatch):
 
 def test_app_shows_the_saved_results_after_a_restart(app_database):
     save_results_to_database(RESULTS, app_database)
-    page = AppTest.from_file(APP_FILE, default_timeout=60).run()   # a fresh start of the app
-    table = page.sidebar.table[0].value
+    page = open_evaluation_page()
+    bars = "".join(item.proto.body for item in page.get("html"))
+    assert 'width: 71.9%' in bars and 'width: 0.0%' in bars      # one bar for each F1 score
+    table = page.table[0].value
     assert list(table["Method"]) == ["TF-IDF + trigram (ours)", "Exact match (baseline)"]
     assert list(table["F1"]) == ["0.719", "0.000"]
 
 
 def test_app_says_how_to_make_results_when_none_are_saved(app_database):
-    page = AppTest.from_file(APP_FILE, default_timeout=60).run()
-    assert "python -m eval.evaluate" in page.sidebar.caption[0].value
-    assert len(page.sidebar.table) == 0
+    page = open_evaluation_page()
+    assert "python -m eval.evaluate" in page.caption[0].value
+    assert len(page.table) == 0
+
+
+def test_evaluation_page_without_a_database_tells_the_user_what_to_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DEFAULT_DB_PATH", str(tmp_path / "not_here.db"))
+    assert "python -m src.import_data" in open_evaluation_page().error[0].value

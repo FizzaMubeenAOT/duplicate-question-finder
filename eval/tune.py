@@ -90,7 +90,7 @@ def pick_tuning_pairs(pairs, holdout_pairs, per_label=PAIRS_PER_LABEL, seed=TUNI
 #                 the expected answer. We work these out ONCE, then try every setting fast.
 # Tiny example:  score_pairs([{"question1": "reset my password",
 #                             "question2": "change my password", "is_duplicate": 1}], idf)
-#                -> [{"cosine": 0.566, "overlap": 0.645, "expected": 1}]
+#                -> [{"cosine": 0.544, "overlap": 0.645, "expected": 1}]
 def score_pairs(pairs, idf):
     scored = []
     for pair in pairs:
