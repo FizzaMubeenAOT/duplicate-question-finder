@@ -346,3 +346,13 @@ Every time we use AI help, we add an entry here.
 - How we verified: AI ran these checks for us on 2026-12-27. python -m pytest: 323 passed. The app
   started with the Log in page. "How can I lose weihgt fastt?" scored 0.745, and 0.919 after a
   click on the suggestion. After a restart and a new login, both searches were still in History.
+
+## 2026-12-21 — Fizza — Check Rabbania's work, pull latest main, re-run evaluation
+- What we asked AI: Summarise what Rabbania pushed to GitHub and how much of the project is
+  done; pull the latest main onto my laptop. AI ran all tests on GitHub's main (130 passed)
+  and checked that no forbidden libraries are used.
+- Files changed: none (only git pull)
+- How we verified: Ran the app and searched "reset my password": Step 1 showed 15 pieces,
+  16,891 matches, 500 candidates. Ran python -m eval.evaluate on my laptop: F1 0.000
+  (exact match), 0.740 (TF-IDF only), 0.719 (ours), the same as eval/results.md, and it
+  printed "Saved to data\questions.db".
