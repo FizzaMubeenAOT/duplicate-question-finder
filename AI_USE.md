@@ -333,3 +333,16 @@ Every time we use AI help, we add an entry here.
   (table evaluation_results)". Opened the app: the sidebar box showed the 3 methods
   (F1 0.740, 0.719, 0.000). Stopped the app with Ctrl+C and started it again: the results
   were still there. Ran python -m pytest: 130 passed.
+
+## 2026-12-26 — Rabbania & Fizza — Extra: redesign of the app 
+- What we asked AI: Make the app nicer and easier to use. We chose the pink look, the pages and
+  their names, and AI wrote the code: side panel, Compare, Step by step, "Did you mean...?",
+  History, Saved, Right / Wrong buttons, Settings and Log in. The scoring, the threshold and the
+  test cases did not change.
+- Files changed: app.py, style.css, logo.svg, .streamlit/config.toml, src/db.py, src/ranker.py,
+  src/library.py, src/login.py, src/settings.py, src/spelling.py, eval/evaluate.py, eval/tune.py,
+  eval/results.md, tests/, docs/, README.md
+
+- How we verified: AI ran these checks for us on 2026-12-27. python -m pytest: 323 passed. The app
+  started with the Log in page. "How can I lose weihgt fastt?" scored 0.745, and 0.919 after a
+  click on the suggestion. After a restart and a new login, both searches were still in History.
