@@ -29,11 +29,14 @@ def connect(db_path=DEFAULT_DB_PATH):
 
 # create_tables
 # What goes in:  an open connection.
-# What comes out: nothing. It makes our 4 tables if they are not there yet:
+# What comes out: nothing. It makes our 9 tables if they are not there yet:
 #                 questions          - one row per accepted question
 #                 import_stats       - the counts from the import (name -> number)
 #                 holdout_pairs      - the unseen test pairs (kept OUT of the index)
 #                 evaluation_results - the scores from eval/evaluate.py (one row per method)
+#                 app_settings       - the choices on the Settings page (one row per choice)
+#                 history, saved_results, feedback - what the user did (see library.py)
+#                 users              - the accounts, with scrambled passwords (see login.py)
 # Tiny example:  create_tables(conn)   # safe to call many times
 def create_tables(conn):
     conn.execute("""
@@ -75,6 +78,55 @@ def create_tables(conn):
             recall       REAL    NOT NULL,
             f1           REAL    NOT NULL,
             run_at       TEXT    NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS app_settings (
+            user_name TEXT NOT NULL,
+            name      TEXT NOT NULL,
+            value     TEXT NOT NULL,
+            PRIMARY KEY (user_name, name)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            user_name     TEXT PRIMARY KEY,
+            shown_name    TEXT NOT NULL,
+            salt          TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            created_at    TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS history (
+            user_name    TEXT    NOT NULL,
+            question     TEXT    NOT NULL,
+            best_match   TEXT    NOT NULL,
+            score        REAL    NOT NULL,
+            is_duplicate INTEGER NOT NULL,
+            searched_at  TEXT    NOT NULL,
+            PRIMARY KEY (user_name, question)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS saved_results (
+            user_name    TEXT    NOT NULL,
+            question     TEXT    NOT NULL,
+            best_match   TEXT    NOT NULL,
+            score        REAL    NOT NULL,
+            is_duplicate INTEGER NOT NULL,
+            saved_at     TEXT    NOT NULL,
+            PRIMARY KEY (user_name, question, best_match)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS feedback (
+            user_name  TEXT NOT NULL,
+            question   TEXT NOT NULL,
+            best_match TEXT NOT NULL,
+            feedback   TEXT NOT NULL,
+            given_at   TEXT NOT NULL,
+            PRIMARY KEY (user_name, question, best_match)
         )
     """)
     conn.commit()
@@ -205,3 +257,27 @@ def load_evaluation(conn):
         "SELECT " + ", ".join(EVALUATION_COLUMNS) + " FROM evaluation_results ORDER BY f1 DESC"
     )
     return [dict(zip(EVALUATION_COLUMNS, row)) for row in cursor]
+
+
+# The name we save things under when nobody is logged in.
+GUEST = "guest"
+
+
+# save_setting
+# What goes in:  an open connection, the name of a setting, its value, and whose setting it is.
+# What comes out: nothing. If this setting was saved before, the new value replaces the old one.
+# Tiny example:  save_setting(conn, "colour", "Blue")
+def save_setting(conn, name, value, user_name=GUEST):
+    conn.execute("INSERT OR REPLACE INTO app_settings VALUES (?, ?, ?)",
+                 (user_name, name, str(value)))
+    conn.commit()
+
+
+# load_settings
+# What goes in:  an open connection, and whose settings we want.
+# What comes out: the saved settings as a dictionary. The values are text.
+# Tiny example:  load_settings(conn) -> {"colour": "Blue", "results": "20"}
+def load_settings(conn, user_name=GUEST):
+    cursor = conn.execute("SELECT name, value FROM app_settings WHERE user_name = ?",
+                          (user_name,))
+    return {name: value for name, value in cursor}

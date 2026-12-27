@@ -567,6 +567,7 @@ answer into that empty place.
 ### Worked example: the button "How can I lose weihgt fastt?"
 1. `use_example` puts the text into the search box, and the page searches.
 2. "weihgt" and "fastt" are not in our data, so a pink message says we skipped them.
+   (The app also asks "Did you mean...?". See `docs/explain_spelling.md`.)
 3. The best result is "How can I lose weight ?":
    0.3 x 0.787 + 0.7 x 0.727 = **0.745**
 4. 0.745 >= 0.40, so the box says **"Yes, we found a duplicate"**, and "66 of the 500 candidates are duplicates".
@@ -672,7 +673,7 @@ the page **looks**. The scoring did not change.
 
 ### How it works
 1. `st.container(key="header")` makes a box with the name "header".
-2. In `style.css`, `.st-key-header h1 { color: #8A1C4A; }` means: make the big name in the box named "header" dark pink.
+2. In `style.css`, `.st-key-header h1 { color: var(--dark); }` means: give the big name in the box named "header" the colour called "dark". In Pink that is dark pink (see Step 16).
 3. `st.html(STYLE_FILE)` loads `style.css` into the page.
 
 ### Edge case
@@ -749,15 +750,18 @@ goes out of its box.
 ## Step 13: the project name, the logo and the pages (`app.py`)
 
 ### What it does
-The project name is now the biggest text on the page, with our logo above it. The menu at the top
-has three pages: **Search**, **Compare** (see Step 15) and **Evaluation**. The scores did not change.
+The project name is now the biggest text on the page, with our logo above it. The app has
+separate pages: **Search**, **Compare** (see Step 15), **Step by step** (see
+`docs/explain_steps.md`), **Evaluation** and **Settings** (see Step 16).
+The scores did not change.
 
 ### The functions
 
 | Function | What it does |
 |---|---|
-| `make_pages()` | makes the list of our three pages |
-| `show_header(open_page)` | draws the pink band: menu, logo and project name, the same on both pages |
+| `make_pages()` | makes the pages, in groups for the side panel |
+| `show_side_panel(groups, open_page)` | draws the menu on the left (see Step 16) |
+| `show_header()` | draws the band at the top: logo and project name, the same on every page |
 | `show_search_page()` | draws the Search page |
 | `show_evaluation_page()` | draws the Evaluation page |
 | `main()` | loads our look and runs the page that the user picked |
@@ -765,7 +769,7 @@ has three pages: **Search**, **Compare** (see Step 15) and **Evaluation**. The s
 ### Worked example
 1. The user searches "reset my password" and then clicks **Evaluation** in the menu.
 2. `st.navigation(make_pages())` sees the new page, so `show_evaluation_page()` runs.
-3. `show_header("Evaluation")` marks "Evaluation" in the menu.
+3. `show_side_panel(groups, "Evaluation")` marks "Evaluation" in the menu.
 4. The user clicks **Search**. The search is still there, because the search box has
    `persist_state="session"` (Streamlit remembers its text until the browser tab is closed).
 
@@ -838,3 +842,52 @@ same as resetting a password. The order is right, but the decision for B is wron
 | One box is empty, or has only punctuation | a message with the name of the box, like "Question A: ..." |
 | A and B have the same score | "Both questions are equally close to yours" |
 | A word is not in our dataset | a message that this word does not count in the word score |
+
+---
+
+## Step 16: the side panel and the Settings page (`app.py`, `src/settings.py`, `src/db.py`)
+
+### What it does
+The menu is now a **side panel** on the left. It has groups: **Find** (Search, Compare),
+**Library** (History, Saved, see `docs/explain_library.md`) and **Learn** (Step by step, Evaluation).
+**Settings** and **Log in** (see `docs/explain_login.md`) are at the bottom. The open page is marked.
+
+On the **Settings** page the user picks the colour (Pink, Lavender, Blue), the text size (Normal,
+Large), how many results we show (5, 10, 20) and if we save the history (On, Off). Every click is saved in SQLite, so the choice is
+still there after a restart.
+
+### The functions
+
+| Function | File | What it does |
+|---|---|---|
+| `show_side_panel(groups, open_page)` | `app.py` | draws the menu and marks the open page |
+| `show_settings_page()` | `app.py` | draws the choices |
+| `change_setting(name)` | `app.py` | runs after a click: uses the new choice and saves it |
+| `get_settings()` | `app.py` | reads the choices from the database one time, then remembers them |
+| `clean_settings(saved)` | `src/settings.py` | replaces missing or wrong choices with the defaults |
+| `settings_css(settings)` | `src/settings.py` | turns the choices into CSS (the code that styles web pages) |
+| `save_setting(conn, name, value)` | `src/db.py` | saves one choice in the table `app_settings` |
+| `load_settings(conn)` | `src/db.py` | reads the saved choices |
+
+### Worked example: the user clicks "Blue"
+1. `change_setting("colour")` runs.
+2. `save_setting(conn, "colour", "Blue")` saves this row: `guest | colour | Blue`.
+   ("guest" means that nobody is logged in.)
+3. `settings_css(...)` gives `:root { font-size: 16px; --main: #185FA5; ... }`.
+4. In `style.css`, a button has the colour `var(--main)`. This means "use the colour called main",
+   so it becomes blue.
+5. After a restart, `load_settings(conn)` gives `{"colour": "Blue"}`, and the app is blue again.
+
+### Why the threshold is not a setting
+We measured our F1 score with the threshold 0.40. With another number, the app would not match our
+results in `eval/results.md`. So the settings only change how the app looks and how many results it
+shows. They never change a score or a decision.
+
+### Edge cases
+
+| Situation | What happens |
+|---|---|
+| The database has a wrong value, like colour "Rainbow" | the app uses the default, Pink |
+| The database is older and has no table `app_settings` | the app makes the table |
+| There is no database file yet | the choice works until the page is closed, and no empty database is made |
+| The user runs the import again | the questions are replaced, but the settings stay |

@@ -11,15 +11,18 @@ settings (weight 0.3, threshold 0.40). Your screen will show the same numbers.
 
 ## Before you press record (checklist)
 
-- [ ] The app shows the **new pink design** with the menu Search, Compare, Evaluation.
+- [ ] The app shows the **new pink design** with the side panel (Search, Compare, History, Saved,
+      Step by step, Evaluation, Settings, Log in).
       (After the new design is merged on GitHub: `git checkout main` and `git pull`.)
 - [ ] Run `.venv\Scripts\python.exe -m eval.evaluate` once (so the Evaluation page has results)
 - [ ] Stop the app if it is running (Ctrl + C), so it loads the newest design
-- [ ] Start the app: `.venv\Scripts\python.exe -m streamlit run app.py`, wait until it has loaded,
-      and do one test search (the first search is slow; the video one will be fast).
-      Then reload the page, so you begin on the start page
+- [ ] Start the app: `.venv\Scripts\python.exe -m streamlit run app.py`, wait until it has loaded.
+      The **Log in** page comes first: log in, or click **Continue as guest**. Do one test search (the first search is slow; the video one will be fast).
+      Then reload the page and log in again (or click **Continue as guest**), so you begin on an
+      empty Search page. Do this **before** you record, so the video starts with your NLP work
 - [ ] In VS Code, open these tabs in this order: `src/tfidf.py`, `src/ranker.py`
 - [ ] Make the VS Code font bigger (**Ctrl + =** two or three times) so the code is readable
+- [ ] Open **History**. If it has private searches, delete them in **Settings**
 - [ ] Close other apps and notifications. Webcam on.
 
 ---
@@ -35,7 +38,7 @@ settings (weight 0.3, threshold 0.40). Your screen will show the same numbers.
 
 ## Part 2: Run my feature on a NEW example (about 50 seconds)
 
-On the start page, type: **`How can I lose weight fast?`** and click **Search**.
+On the Search page, type: **`How can I lose weight fast?`** and click **Search**.
 Point at the **ring** at the top:
 
 > "The best match is 'How can I lose **my** weight fast?' with a final score of **0.919**. The black
@@ -96,28 +99,29 @@ Scroll to the card **Why this score?**:
 
 ## Part 4: How an in-between value shows up on screen (about 30 seconds)
 
-**Back to the app**, in the card **Why this score?**. Click **Show all scores and word weights**.
-Scroll to **"Evidence: which words are shared, and which are different?"**. Result 1 is already picked.
-Point at the table:
+**Back to the app.** Click **Step by step** in the side panel. Type **`How can I lose weight fast?`**
+and click **Show steps**. Scroll to **step 4** and point at the first row, then at the last row:
 
-| Word | TF-IDF weight in yours | TF-IDF weight in this one | Part of the cosine |
-|---|---|---|---|
-| **fast** | 1.206 | 1.034 | **0.340** |
-| lose | 1.029 | 0.882 | 0.248 |
-| weight | 1.003 | 0.860 | 0.235 |
-| can | 0.501 | 0.430 | 0.059 |
-| i | 0.423 | 0.363 | 0.042 |
-| how | 0.390 | 0.335 | 0.036 |
+| Word | In questions | TF | IDF | Weight |
+|---|---|---|---|---|
+| **fast** | 97 | 1 of 6 = 0.167 | 7.235 | **1.206** |
+| how | 13,066 | 1 of 6 = 0.167 | 2.342 | 0.390 |
 
-> "This is the **1.206** I calculated for 'fast'. 'fast' is rare, so it adds the most to the word
-> score: **0.340**. 'how' adds only 0.036. All the parts add up to 0.959. That is why the card says
-> 'Words that helped most: fast, lose, weight'."
+> "This is the **1.206** I calculated for 'fast'. Only 97 questions have it, so its weight is big."
 
-*(If someone asks why the match has 1.034 for 'fast': that question has 7 words, so each TF is smaller.)*
+Scroll to **step 5**, and then to **step 6**:
+
+> "Here 'fast' adds the most to the word score: **0.340**. 'how' adds only 0.036. All the parts add
+> up to **0.959**. Mixed with the letter score, this gives **0.919**, the same as on the Search page."
+
+*(If someone asks: this page uses the same functions as the Search page. It only shows the numbers
+in between.)*
 
 ---
 
 ## Part 5: Edge cases (about 50 seconds)
+
+Click **Search** in the side panel.
 
 **Edge case A: some words we have never seen.** Type: **`How can I lose weihgt fastt?`**
 
@@ -125,7 +129,13 @@ Point at the table:
 > because they are not in our dataset. `tfidf_vector` keeps only words that have an IDF, so only
 > four words are left. The score falls from 0.919 to **0.745**, because we lost two important words."
 
+Click the purple box **Did you mean: How can I lose weight fast?**
+
+> "My spelling helper counts letter changes. 'weihgt' to 'weight' is only **one** change: swap h and g.
+> One click, and the score is **0.919** again."
+
 **Edge case B: none of the words are known.** Type: **`weihgtt fastt`**
+(The purple box suggests "fast". You do not need to click it.)
 
 > "Now `tfidf_vector` gives back an **empty** vector. My code checks for that and shows a friendly
 > warning. There is no ring and no meaningless score. Fizza's card still finds candidates, because
@@ -138,7 +148,7 @@ return 0.0` stops a division by zero.)*
 
 ## Part 6: The example from our assignment (about 40 seconds)
 
-Click **Compare** in the menu at the top. The three questions are already in the boxes.
+Click **Compare** in the side panel. The three questions are already in the boxes.
 
 > "'reset my password' must be closer to 'change my password' than to 'reset my router'. A gets
 > **0.615** and B gets **0.513**, so **A is closer**. The word scores are almost the same,
@@ -153,7 +163,7 @@ Click **Compare** in the menu at the top. The three questions are already in the
 
 ## Part 7 (optional, only if you are under 5 minutes 30): results saved in SQLite (about 25 seconds)
 
-Click **Evaluation** in the menu at the top.
+Click **Evaluation** in the side panel.
 
 > "On our 56 unseen test cases, exact match gets F1 **0.000**: it finds no duplicates at all.
 > Our method gets **0.719**. TF-IDF alone gets 0.740, which is about the same. These results are saved
@@ -173,4 +183,5 @@ Click **Evaluation** in the menu at the top.
 | Where does your method go wrong? | It only adds up what is **shared**. "Government of Jamaica vs Canada" and "... vs Australia" score 0.887, even though one country changes the meaning (see `eval/results.md`). |
 | Can you show a mistake in the app? | Search "How can I travel from Turkey to Japan?". The ring says 0.528, so the app calls "How can I travel time?" a duplicate. That is wrong. The purple words (turkey, japan / time) help the user to see it. |
 | TF-IDF alone has a better F1 (0.740). Why mix? | On 56 cases the two are about equal, and our mix has the better precision (0.639, not 0.600). We chose the mix on 2000 other pairs, before we saw the test results. It also gives the right order for the password and router example. |
+| How does "Did you mean" work? | It is edit distance: how many letters must I add, remove, replace or swap? It suggests a common word with the fewest changes. It never changes the question without a click. See `docs/explain_spelling.md`. |
 | Did you use any library? | No. Only Python's `math`, `re` and `collections`. No scikit-learn. |

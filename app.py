@@ -2,22 +2,29 @@
 app.py  (SHARED)
 
 The Streamlit web app.
+- Did you mean:    a better spelling, if the question has a mistake.
 - Answer box:       the best match, its final score and duplicate / not, at the top.
 - Fizza's part:     the trigram index finds candidate questions (the shortlist).
 - Rabbania's part:  TF-IDF + cosine scores the candidates, mixes in the trigram
                     overlap, ranks them, decides duplicate / not, and shows the evidence.
 - Compare page:     which of two questions is closer to yours, and why.
+- Step by step page: how one question goes through the whole method.
 - Evaluation page:  the results saved in SQLite by eval/evaluate.py.
+- Settings page:    the colour, the text size, the number of results and the history.
+- History, Saved:   the old searches and the saved answers.
+- Log in page:      each person has their own history, saved answers and settings.
+- Side panel:       the menu on the left.
 
 Run it with:  python -m streamlit run app.py
 """
 import html
 import os
+import re
 from pathlib import Path
 
 import streamlit as st
 
-from src import db
+from src import db, library, login
 from src.ranker import (
     DEFAULT_THRESHOLD,
     TFIDF_WEIGHT,
@@ -28,7 +35,9 @@ from src.ranker import (
     rank_candidates,
     trigram_overlap,
 )
-from src.tfidf import compute_idf, tfidf_vector, tokenise
+from src.settings import CHOICES, clean_settings, settings_css
+from src.spelling import count_words, suggest_question
+from src.tfidf import compute_idf, term_frequency, tfidf_vector, tokenise
 from src.trigram_index import (
     MAX_CANDIDATES,
     build_index,
@@ -40,8 +49,8 @@ from src.trigram_index import (
 )
 
 
-# How many candidates we show in the table (the shortlist itself can have 500).
-ROWS_TO_SHOW = 10
+# How many lines we show on the History page. Older ones stay in the database.
+HISTORY_TO_SHOW = 50
 
 # How many matches we show before "Show 5 more".
 MATCHES_TO_SHOW = 5
@@ -49,7 +58,7 @@ MATCHES_TO_SHOW = 5
 # The questions on the example buttons. The last one has spelling mistakes on purpose.
 EXAMPLE_QUESTIONS = ["reset my password", "How can I lose weihgt fastt?"]
 
-# The look of the app. The main colours are in .streamlit/config.toml.
+# The look of the app. The colours are in src/settings.py.
 STYLE_FILE = Path(__file__).parent / "style.css"
 LOGO_FILE = Path(__file__).parent / "logo.svg"
 
@@ -88,6 +97,16 @@ def load_idf(db_path):
     return compute_idf(all_token_lists)
 
 
+# load_word_counts  (RABBANIA)
+# What goes in:  the path of the database file.
+# What comes out: a dictionary {word: how many questions have it}. The spelling helper uses it.
+# Tiny example:  counts = load_word_counts("data/questions.db");  counts["password"] -> 166
+@st.cache_resource(show_spinner="Counting the words...")
+def load_word_counts(db_path):
+    questions = load_search_data(db_path)[0]
+    return count_words(tokenise(question["original_text"]) for question in questions.values())
+
+
 # show_pieces
 # What goes in:  a list of trigrams.
 # What comes out: one line of text for the screen, with "_" where there is a space.
@@ -115,6 +134,33 @@ def show_example_buttons():
         st.markdown("Try", width="content")
         for example in EXAMPLE_QUESTIONS:
             st.button(example, on_click=use_example, args=(example,))
+
+
+# plain_label
+# What goes in:  any text.
+# What comes out: the same text for a button. A sign like * is formatting on a button. A \
+#                 before it makes it a normal sign.
+# Tiny example:  plain_label("is it *cheap*?") -> "is it \*cheap\*\?"
+def plain_label(text):
+    return re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", text)
+
+
+# show_did_you_mean  (RABBANIA)
+# What goes in:  the user's text.
+# What comes out: nothing. If a word looks like a spelling mistake, it draws a button with the
+#                 better question. A click searches for it. We never change the question
+#                 without a click, because we can be wrong.
+# Tiny example:  show_did_you_mean("lose weihgt")   -> Did you mean: lose **weight**
+def show_did_you_mean(text):
+    pieces = suggest_question(text, load_word_counts(db.DEFAULT_DB_PATH))
+    if not pieces:
+        return
+    label = ""
+    for piece, changed in pieces:
+        label += f"**{plain_label(piece)}**" if changed else plain_label(piece)
+    with st.container(key="did-you-mean"):
+        st.button(f"Did you mean: {label}", on_click=use_example,
+                  args=("".join(piece for piece, changed in pieces),), width="stretch")
 
 
 # show_search_box
@@ -159,7 +205,7 @@ def show_different_words(evidence):
     show_words("Only in your question", evidence["only_in_query"], "violet")
     show_words("Only in this question", evidence["only_in_candidate"], "violet")
     if evidence["only_in_query"] or evidence["only_in_candidate"]:
-        st.caption("Please check the purple words: one different word can change the meaning.")
+        st.caption("Please check the marked words: one different word can change the meaning.")
 
 
 # HOW IT LOOKS: small helpers that give back HTML (the code of web pages).
@@ -249,12 +295,86 @@ def show_answer(text, best_text, evidence):
         ring_side, text_side = st.columns([1, 3], vertical_alignment="center")
         ring_side.html(ring_html(evidence["score"], evidence["is_duplicate"]))
         with text_side:
-            if evidence["is_duplicate"]:
-                st.subheader(":primary[:material/favorite:] Yes, we found a duplicate",
-                             anchor=False)
-            else:
-                st.subheader(":violet[:material/cancel:] No duplicate found", anchor=False)
+            # The key gives the icon its colour (see style.css).
+            with st.container(key="answer-yes" if evidence["is_duplicate"] else "answer-no"):
+                st.subheader(":material/favorite: Yes, we found a duplicate"
+                             if evidence["is_duplicate"]
+                             else ":material/cancel: No duplicate found", anchor=False)
             show_two_questions(text, best_text, evidence)
+            show_answer_buttons(text.strip(), best_text, evidence)
+
+
+# current_user
+# What goes in:  nothing.
+# What comes out: who is using the app: {"user_name": ..., "shown_name": ...}. Without a login
+#                 this is the guest.
+# Tiny example:  current_user()["user_name"] -> "guest"
+def current_user():
+    return st.session_state.get("user", {"user_name": db.GUEST, "shown_name": "Guest"})
+
+
+# use_library
+# What goes in:  a function from library.py or db.py that needs a user, and its other values.
+# What comes out: what the function gives back, for the person who is using the app now.
+# Tiny example:  use_library(library.load_history)   -> only MY history
+def use_library(function, *values):
+    return use_database(function, *values, current_user()["user_name"])
+
+
+# use_database
+# What goes in:  a function from db.py or library.py, and what it needs after the connection.
+# What comes out: what the function gives back. It opens the database, runs the function, and
+#                 closes the database again.
+# Tiny example:  use_database(library.load_history)
+def use_database(function, *values):
+    conn = db.connect(db.DEFAULT_DB_PATH)
+    try:
+        db.create_tables(conn)           # an older database may not have all tables yet
+        return function(conn, *values)
+    finally:
+        conn.close()
+
+
+# show_answer_buttons  (RABBANIA)
+# What goes in:  the user's question, the best match, and its evidence (from build_evidence).
+# What comes out: nothing. It draws the buttons Save, Right and Wrong. A dark button means
+#                 "chosen". A second click takes it back. This never changes a score.
+# Tiny example:  show_answer_buttons("reset my password", "change my password", evidence)
+def show_answer_buttons(question, best_match, evidence):
+    row = {"question": question, "best_match": best_match}
+    is_saved = any(saved["question"] == question and saved["best_match"] == best_match
+                   for saved in use_library(library.load_saved))
+    feedback = use_library(library.load_feedback).get((question, best_match))
+
+    with st.container(key="answer-buttons", horizontal=True, vertical_alignment="center"):
+        if is_saved:
+            st.button("Saved", icon=":material/favorite:", type="primary", key="save",
+                      on_click=use_library, args=(library.remove_saved, row))
+        else:
+            st.button("Save", icon=":material/favorite:", key="save", on_click=use_library,
+                      args=(library.save_result, question, best_match, evidence["score"],
+                            evidence["is_duplicate"]))
+        st.markdown("Is this answer right?", width="content")
+        for name, icon in [("right", ":material/thumb_up:"), ("wrong", ":material/thumb_down:")]:
+            is_chosen = feedback == name
+            st.button(name.capitalize(), icon=icon, key=name,
+                      type="primary" if is_chosen else "secondary", on_click=use_library,
+                      args=(library.set_feedback, question, best_match,
+                            None if is_chosen else name))
+
+
+# remember_search  (RABBANIA)
+# What goes in:  the user's question, the best match, and its evidence.
+# What comes out: nothing. It adds the search to the history, if the user wants a history.
+#                 Streamlit runs the page again after every click, so we remember the last
+#                 question. Then one search is saved only one time.
+# Tiny example:  remember_search("reset my password", "change my password", evidence)
+def remember_search(question, best_match, evidence):
+    is_new = st.session_state.get("last_search") != question
+    st.session_state["last_search"] = question
+    if is_new and get_settings()["history"] == "On":
+        use_library(library.add_to_history, question, best_match, evidence["score"],
+                    evidence["is_duplicate"])
 
 
 # match_row_html
@@ -328,7 +448,7 @@ def show_candidate_panel(text, questions, index, piece_counts, answer_place):
 
         with st.expander("Show all pieces and the overlap calculation"):
             show_query_pieces(query_trigrams)
-            top_candidates = candidates[:ROWS_TO_SHOW]
+            top_candidates = candidates[:get_settings()["results"]]
             show_candidate_table(top_candidates, questions)
             show_evidence(text, query_trigrams, top_candidates, questions, piece_counts)
     return candidates, duplicates_place
@@ -387,6 +507,24 @@ def show_evidence(text, query_trigrams, top_candidates, questions, piece_counts)
              f"in this one) = **{candidate['overlap']:.2f}**")
 
 
+# score_candidates  (RABBANIA)
+# What goes in:  the user's text, the candidates from Fizza's part, the questions
+#                (question_id -> question) and the IDF dictionary.
+# What comes out: all candidates with their final score and duplicate / not, best first.
+#                 The Search page and the Step by step page both use it, so they always agree.
+# Tiny example:  score_candidates("reset my password", candidates, questions, idf)[0]
+#                -> {"id": 6876, "text": "How do I reset my email password?", "score": 0.677...}
+def score_candidates(text, candidates, questions, idf):
+    # rank_candidates needs (question_id, text) pairs, and {question_id: trigram overlap}.
+    pairs = []
+    trigram_scores = {}
+    for candidate in candidates:
+        question_id = candidate["question_id"]
+        pairs.append((question_id, questions[question_id]["original_text"]))
+        trigram_scores[question_id] = candidate["overlap"]
+    return apply_threshold(rank_candidates(text, pairs, idf, trigram_scores))
+
+
 # show_ranking_panel  (RABBANIA)
 # What goes in:  the user's text, the candidates from Fizza's part, the questions
 #                (question_id -> question), the IDF dictionary, the empty place at the top
@@ -415,24 +553,16 @@ def show_ranking_panel(text, candidates, questions, idf, answer_place, duplicate
         answer_place.info("We skipped these words because they are not in our dataset: "
                           + ", ".join(unknown_words))
 
-    # 2. Turn Fizza's candidates into what rank_candidates needs:
-    #    (question_id, text) pairs, and {question_id: trigram overlap}.
-    pairs = []
-    trigram_scores = {}
-    for candidate in candidates:
-        question_id = candidate["question_id"]
-        pairs.append((question_id, questions[question_id]["original_text"]))
-        trigram_scores[question_id] = candidate["overlap"]
-
-    # 3. Score, rank and decide.
-    results = apply_threshold(rank_candidates(text, pairs, idf, trigram_scores))
+    # 2. Score, rank and decide.
+    results = score_candidates(text, candidates, questions, idf)
     duplicate_count = 0
     for result in results:
         if result["is_duplicate"]:
             duplicate_count += 1
 
-    # 4. The evidence for the best results. Then draw the answer box and the scores card.
-    top_results = results[:ROWS_TO_SHOW]
+    # 3. The evidence for the best results. Then draw the answer box and the scores card.
+    trigram_scores = {candidate["question_id"]: candidate["overlap"] for candidate in candidates}
+    top_results = results[:get_settings()["results"]]
     evidence_list = []
     for result in top_results:
         evidence_list.append(build_evidence(text, result["text"], idf,
@@ -676,20 +806,59 @@ def show_compare_card(letter, text, question, evidence, is_closer):
             st.caption("TF-IDF weights. The numbers under \"Adds\" make the word score.")
 
 
+# get_settings
+# What goes in:  nothing.
+# What comes out: the user's settings. The first time, we read them from the database. Then
+#                 st.session_state remembers them while the page is open.
+# Tiny example:  get_settings()["results"] -> 10
+def get_settings():
+    if "settings" not in st.session_state:
+        saved = {}
+        if os.path.exists(db.DEFAULT_DB_PATH):
+            saved = use_library(db.load_settings)
+        st.session_state["settings"] = clean_settings(saved)
+    return st.session_state["settings"]
+
+
+# change_setting
+# What goes in:  the name of the setting that the user just clicked.
+# What comes out: nothing. It uses the new choice at once, and saves it in the database.
+#                 Without a database file, the choice stays only until the page is closed.
+# Tiny example:  change_setting("colour")   # the user clicked "Blue"
+def change_setting(name):
+    value = st.session_state[f"setting_{name}"]
+    get_settings()[name] = value
+    if os.path.exists(db.DEFAULT_DB_PATH):
+        use_library(db.save_setting, name, value)
+
+
+# show_side_panel
+# What goes in:  the groups of pages (from make_pages) and the open page.
+# What comes out: nothing. It draws the menu on the left. A group without a name goes to
+#                 the bottom, under a line.
+# Tiny example:  show_side_panel(groups, page)   -> the open page is marked
+def show_side_panel(groups, open_page):
+    with st.sidebar:
+        st.html('<p class="menu-title">Menu</p>')
+        for group, pages in groups.items():
+            with st.container(key=f"menu-{group.lower() or 'bottom'}", gap="xsmall"):
+                if group:
+                    st.html(f'<p class="menu-group">{group}</p>')
+                for page in pages:
+                    # The key gives the open page its own look (see style.css).
+                    key = "open-page" if page.url_path == open_page.url_path else None
+                    with st.container(key=key):
+                        st.page_link(page, width="stretch")
+
+
 # show_header
-# What goes in:  the name of the page that is open.
-# What comes out: the header (the pink band at the top), so a page can draw more inside it.
-#                 It has the menu, the logo and the project name.
-# Tiny example:  header = show_header("Search")   -> "Search" is marked in the menu
-def show_header(open_page):
+# What goes in:  nothing.
+# What comes out: the header (the band at the top), so a page can draw more inside it.
+#                 It has the logo and the project name.
+# Tiny example:  header = show_header()
+def show_header():
     header = st.container(key="header")
     with header:
-        with st.container(key="menu", horizontal=True, horizontal_alignment="right"):
-            for page in make_pages():
-                # The key gives the open page its own look (see style.css).
-                key = "open-page" if page.title == open_page else None
-                with st.container(key=key, width="content"):
-                    st.page_link(page, width="content")
         with st.container(horizontal_alignment="center"):
             st.image(str(LOGO_FILE), width=84)
         st.title("Duplicate Question Finder", anchor=False, text_alignment="center")
@@ -698,12 +867,37 @@ def show_header(open_page):
 
 # make_pages
 # What goes in:  nothing.
-# What comes out: the three pages of the app, in the order of the menu.
-# Tiny example:  make_pages() -> [the Search page, the Compare page, the Evaluation page]
+# What comes out: the pages of the app in groups, in the order of the side panel.
+# Tiny example:  make_pages()["Find"] -> [the Search page, the Compare page]
 def make_pages():
-    return [st.Page(show_search_page, title="Search", url_path="search", default=True),
-            st.Page(show_compare_page, title="Compare", url_path="compare"),
-            st.Page(show_evaluation_page, title="Evaluation", url_path="evaluation")]
+    return {
+        "Find": [
+            st.Page(show_search_page, title="Search", url_path="search", default=True,
+                    icon=":material/search:"),
+            st.Page(show_compare_page, title="Compare", url_path="compare",
+                    icon=":material/compare_arrows:"),
+        ],
+        "Library": [
+            st.Page(show_history_page, title="History", url_path="history",
+                    icon=":material/history:"),
+            st.Page(show_saved_page, title="Saved", url_path="saved",
+                    icon=":material/favorite:"),
+        ],
+        "Learn": [
+            st.Page(show_steps_page, title="Step by step", url_path="steps",
+                    icon=":material/format_list_numbered:"),
+            st.Page(show_evaluation_page, title="Evaluation", url_path="evaluation",
+                    icon=":material/bar_chart:"),
+        ],
+        "": [
+            st.Page(show_settings_page, title="Settings", url_path="settings",
+                    icon=":material/settings:"),
+            # After the login, the menu shows the name of the user.
+            st.Page(show_login_page, url_path="login", icon=":material/person:",
+                    title=current_user()["shown_name"] if "user" in st.session_state
+                    else "Log in"),
+        ],
+    }
 
 
 # load_data_or_explain
@@ -728,7 +922,7 @@ def load_data_or_explain():
 # What comes out: nothing. It draws the Compare page: which of two questions is closer to
 #                 the user's question, and why.
 def show_compare_page():
-    with show_header("Compare"):
+    with show_header():
         st.markdown("Which question is closer to yours?", text_alignment="center")
         text, question_a, question_b = show_compare_form()
     if load_data_or_explain() is None:
@@ -763,11 +957,158 @@ def show_compare_page():
                text_alignment="center")
 
 
+# step_html
+# What goes in:  the number of the step, its title, one short sentence, and the picture or
+#                table under it (as HTML).
+# What comes out: one step card as HTML.
+# Tiny example:  step_html(1, "Clean the words", "Small letters.", chips_html(["reset", "my"]))
+def step_html(number, title, sentence, body):
+    return (f'<div class="big-step"><span class="step-number">{number}</span><div>'
+            f'<h2>{title}</h2><p class="step-text">{sentence}</p>{body}</div></div>')
+
+
+# chips_html
+# What goes in:  a list of short texts.
+# What comes out: each text in a small coloured box, as HTML.
+# Tiny example:  chips_html(["reset", "my"])
+def chips_html(texts):
+    return " ".join(f'<mark class="same">{html.escape(text)}</mark>' for text in texts)
+
+
+# word_weights_html  (RABBANIA)
+# What goes in:  the words of the user's question, the IDF dictionary, and the word counts
+#                (word -> how many questions have it).
+# What comes out: a table as HTML: TF, IDF and TF x IDF for each word, biggest weight first.
+#                 A word that we have never seen gets no weight.
+# Tiny example:  reset | 52 | 1 of 3 = 0.333 | 7.850 | 2.617
+def word_weights_html(tokens, idf, word_counts):
+    weights = tfidf_vector(tokens, idf)
+    frequencies = term_frequency(tokens)
+    rows = ""
+    for word in sorted(frequencies, key=lambda word: weights.get(word, 0), reverse=True):
+        known = word in weights
+        rows += (f'<tr><td>{html.escape(word)}</td><td>{word_counts.get(word, 0):,}</td>'
+                 f'<td>{tokens.count(word)} of {len(tokens)} = {frequencies[word]:.3f}</td>'
+                 f'<td>{f"{idf[word]:.3f}" if known else "never seen"}</td>'
+                 f'<td>{f"{weights[word]:.3f}" if known else "skipped"}</td></tr>')
+    return ('<div class="scroll"><table><tr><th>Word</th><th>In questions</th><th>TF</th>'
+            f'<th>IDF</th><th>Weight</th></tr>{rows}</table></div>')
+
+
+# two_scores_html
+# What goes in:  the evidence of the best match (from build_evidence), the number of shared
+#                pieces, and the number of pieces in the two questions.
+# What comes out: a table as HTML that shows how the word score and the letter score are made.
+# Tiny example:  Word score   | 0.415 + 0.303 + 0.087 | 0.805
+#                Letter score | 2 x 14 / (15 + 30)    | 0.622
+def two_scores_html(evidence, shared_count, pieces_in_yours, pieces_in_match):
+    parts = " + ".join(f'{shared["part_of_score"]:.3f} ({html.escape(shared["word"])})'
+                       for shared in evidence["shared_words"])
+    return ('<table class="scores">'
+            f'<tr><td>Word score</td><td>{parts or "no shared words"}</td>'
+            f'<td>{evidence["cosine_score"]:.3f}</td></tr>'
+            f'<tr><td>Letter score</td>'
+            f'<td>2 x {shared_count} shared pieces / ({pieces_in_yours} + {pieces_in_match})</td>'
+            f'<td>{evidence["trigram_score"]:.3f}</td></tr></table>')
+
+
+# decision_html
+# What goes in:  the evidence of the best match (from build_evidence).
+# What comes out: the bar with the black line, and the decision in words, as HTML.
+# Tiny example:  "0.677 reaches 0.40, so it is a duplicate."
+def decision_html(evidence):
+    if evidence["is_duplicate"]:
+        kind, words = "yes", f"reaches {DEFAULT_THRESHOLD:.2f}, so it is a duplicate"
+    else:
+        kind, words = "no", f"does not reach {DEFAULT_THRESHOLD:.2f}, so it is not a duplicate"
+    return (f'{bar_html(evidence["score"], evidence["is_duplicate"])}'
+            f'<p class="step-decision"><span class="decision {kind}">'
+            f'{evidence["score"]:.3f} {words}</span></p>')
+
+
+# make_steps
+# What goes in:  the user's text, the three things from load_search_data, the IDF dictionary
+#                and the word counts.
+# What comes out: two things: the step cards as a list of HTML, and a message. If the method
+#                 has to stop early, there are fewer cards and the message says why.
+#                 Steps 2 and 3 are Fizza's part. Steps 1, 4 and 5 are Rabbania's part.
+# Tiny example:  cards, message = make_steps("reset my password", questions, index,
+#                                            piece_counts, idf, word_counts)
+#                -> 6 cards and ""
+def make_steps(text, questions, index, piece_counts, idf, word_counts):
+    tokens = tokenise(text)
+    trigrams = make_trigrams(text)
+    candidates, total_matches = find_candidates(text, index, piece_counts)
+    cards = [
+        step_html(1, "Clean the words", "Small letters, no punctuation.", chips_html(tokens)),
+        step_html(2, "Cut into pieces of 3 letters", f"{len(trigrams)} pieces. _ means a space.",
+                  f'<p class="pieces">{html.escape(show_pieces(trigrams))}</p>'),
+        step_html(3, "Find candidates", "Which questions share pieces with yours?",
+                  chips_html([f"{len(questions):,} questions", f"{total_matches:,} share a piece",
+                              f"{len(candidates):,} candidates"])),
+    ]
+    if not candidates:
+        return cards, "We stop here: no question in our data shares any piece with yours."
+
+    cards.append(step_html(4, "Give every word a weight",
+                           "Weight = TF x IDF. A rare word gets a bigger IDF.",
+                           word_weights_html(tokens, idf, word_counts)))
+    if not tfidf_vector(tokens, idf):
+        return cards, "We stop here: none of your words are in our dataset, so TF-IDF cannot score them."
+
+    best = score_candidates(text, candidates, questions, idf)[0]
+    candidate = next(item for item in candidates if item["question_id"] == best["id"])
+    evidence = build_evidence(text, best["text"], idf, trigram_score=candidate["overlap"])
+    label = "best match" if evidence["is_duplicate"] else "closest question"
+    cards.append(step_html(5, f"Compare with the {label}",
+                           f'"{html.escape(best["text"])}"',
+                           two_scores_html(evidence, candidate["shared_count"], len(trigrams),
+                                           piece_counts[best["id"]])))
+    cards.append(step_html(6, "Mix and decide",
+                           f"{TFIDF_WEIGHT:.1f} x {evidence['cosine_score']:.3f} + "
+                           f"{1 - TFIDF_WEIGHT:.1f} x {evidence['trigram_score']:.3f} = "
+                           f"<strong>{evidence['score']:.3f}</strong>",
+                           decision_html(evidence)))
+    return cards, ""
+
+
+# show_steps_page
+# What goes in:  nothing.
+# What comes out: nothing. It draws the Step by step page: how one question goes through the
+#                 whole method. At the start, the box holds an example.
+def show_steps_page():
+    with show_header():
+        st.markdown("Follow one question through our whole method.", text_alignment="center")
+        with st.form("steps"):
+            box_side, button_side = st.columns([4, 1], vertical_alignment="center")
+            text = box_side.text_input("Your question", value="Reset my password!",
+                                       key="steps_text", label_visibility="collapsed",
+                                       placeholder="Type your question here",
+                                       persist_state="session")
+            button_side.form_submit_button("Show steps", type="primary", width="stretch")
+
+    data = load_data_or_explain()
+    if data is None:
+        return
+    problem = input_problem(text)
+    if problem:
+        st.warning(problem)
+        return
+
+    cards, message = make_steps(text, *data, load_idf(db.DEFAULT_DB_PATH),
+                                load_word_counts(db.DEFAULT_DB_PATH))
+    st.html(f'<div class="big-steps">{"".join(cards)}</div>')
+    if message:
+        st.warning(message)
+    else:
+        st.caption("The numbers on the screen are rounded to 3 decimals.")
+
+
 # show_evaluation_page
 # What goes in:  nothing.
 # What comes out: nothing. It draws the Evaluation page.
 def show_evaluation_page():
-    header = show_header("Evaluation")
+    header = show_header()
     header.markdown("How good is our method? We tested it on questions it had never seen.",
                     text_alignment="center")
     if os.path.exists(db.DEFAULT_DB_PATH):
@@ -775,6 +1116,222 @@ def show_evaluation_page():
             show_saved_evaluation(db.DEFAULT_DB_PATH)
     else:
         st.error(NO_QUESTIONS_MESSAGE)
+
+
+# show_settings_page
+# What goes in:  nothing.
+# What comes out: nothing. It draws the Settings page. Every click is saved at once.
+def show_settings_page():
+    show_header().markdown("Make the app look the way you like.", text_alignment="center")
+    settings = get_settings()
+    labels = {"colour": "Colour", "text_size": "Text size", "results": "Results shown",
+              "history": "Save my history"}
+    with st.container(border=True, key="card-settings"):
+        st.header("Settings", anchor=False)
+        for name, label in labels.items():
+            st.segmented_control(label, CHOICES[name], default=settings[name], required=True,
+                                 key=f"setting_{name}", on_change=change_setting, args=(name,))
+        st.caption("Your choices are saved, so they are still here after a restart.")
+        st.caption(f"The threshold ({DEFAULT_THRESHOLD:.2f}) is not a setting. We measured our "
+                   "F1 score with it, so it must stay the same.")
+        if os.path.exists(db.DEFAULT_DB_PATH):
+            show_delete_history()
+
+
+# show_delete_history
+# What goes in:  nothing.
+# What comes out: nothing. It draws the button "Delete my history". The history is only
+#                 deleted after a second click, because we cannot bring it back.
+def show_delete_history():
+    count = len(use_library(library.load_history))
+    if count == 0:
+        st.caption("Your history is empty.")
+        return
+    with st.popover("Delete my history", icon=":material/delete:"):
+        st.write(f"Are you sure? This deletes {count} "
+                 f"{'search' if count == 1 else 'searches'}. You cannot undo it. "
+                 "Your saved answers stay.")
+        st.button("Yes, delete my history", type="primary", on_click=use_library,
+                  args=(library.delete_history,))
+
+
+# log_in
+# What goes in:  the user (from login.check_login).
+# What comes out: nothing. From now on, the app uses the library and the settings of this user.
+def log_in(user):
+    log_out()                                    # a new person starts with empty boxes
+    st.session_state["user"] = user
+
+
+# must_log_in
+# What goes in:  nothing.
+# What comes out: True if we must show the Log in page first: nobody is logged in, and nobody
+#                 clicked "Continue as guest".
+def must_log_in():
+    is_inside = "user" in st.session_state or "guest" in st.session_state
+    return login.LOGIN_FIRST and not is_inside
+
+
+# log_out
+# What goes in:  nothing.
+# What comes out: nothing. The app forgets the user, their settings and what they typed, so the
+#                 next person does not see it. Everything in the database stays.
+def log_out():
+    for name in ["user", "guest", "settings", "last_search", "question", "steps_text",
+                 "compare_text", "compare_a", "compare_b"]:
+        st.session_state.pop(name, None)
+
+
+# show_login_page
+# What goes in:  nothing.
+# What comes out: nothing. Without a login, it draws two cards: Log in, and Create account.
+#                 With a login, it draws the account of the user.
+def show_login_page():
+    show_header().markdown("Welcome! Log in, or continue as a guest." if must_log_in()
+                           else "Keep your own history, saved answers and settings.",
+                           text_alignment="center")
+    if not os.path.exists(db.DEFAULT_DB_PATH):
+        st.error(NO_QUESTIONS_MESSAGE)
+        return
+    if "user" in st.session_state:
+        show_account()
+        return
+    left, right = st.columns(2)
+    with left:
+        show_login_form()
+    with right:
+        show_new_account_form()
+    st.caption("This is a small login for a school project. Please do not use a password that "
+               "you use somewhere else.", text_alignment="center")
+
+
+# show_login_form
+# What goes in:  nothing.
+# What comes out: nothing. It draws the card "Log in", and the button for guests. If the name
+#                 or the password is wrong, it does not say which one.
+def show_login_form():
+    with st.container(border=True, key="card-login"):
+        st.header("Log in", anchor=False)
+        with st.form("login", border=False):
+            name = st.text_input("Name", key="login_name", autocomplete="username")
+            password = st.text_input("Password", type="password", key="login_password",
+                                     autocomplete="current-password")
+            clicked = st.form_submit_button("Log in", type="primary", width="stretch")
+        if clicked:
+            user = use_database(login.check_login, name, password)
+            if user:
+                log_in(user)
+                st.switch_page(make_pages()["Find"][0])
+            st.warning("The name or the password is not right.")
+        if st.button("Continue as guest", width="stretch"):
+            st.session_state["guest"] = True         # so must_log_in says: no
+            st.switch_page(make_pages()["Find"][0])
+
+
+# show_new_account_form
+# What goes in:  nothing.
+# What comes out: nothing. It draws the card "Create account". After that, the user is logged in.
+def show_new_account_form():
+    with st.container(border=True, key="card-new-account"):
+        st.header("Create account", anchor=False)
+        with st.form("new-account", border=False):
+            name = st.text_input("Name", key="new_name", autocomplete="username")
+            password = st.text_input("Password", type="password", key="new_password",
+                                     autocomplete="new-password",
+                                     help=f"At least {login.SHORTEST_PASSWORD} characters")
+            password_again = st.text_input("Password again", type="password",
+                                           key="new_password_again", autocomplete="new-password")
+            clicked = st.form_submit_button("Create account", type="primary", width="stretch")
+        if not clicked:
+            return
+        problem = login.account_problem(name, password, password_again)
+        if not problem and not use_database(login.create_account, name, password):
+            problem = "This name is already taken. Please choose another one."
+        if problem:
+            st.warning(problem)
+            return
+        log_in(use_database(login.check_login, name, password))
+        st.switch_page(make_pages()["Find"][0])
+
+
+# show_account
+# What goes in:  nothing.
+# What comes out: nothing. It draws who is logged in, two numbers, and the button "Log out".
+def show_account():
+    with st.container(border=True, key="card-account"):
+        st.header(f"Hello, {current_user()['shown_name']}!", anchor=False)
+        left, right = st.columns(2)
+        left.metric("Searches in your history", len(use_library(library.load_history)))
+        right.metric("Saved answers", len(use_library(library.load_saved)))
+        st.button("Log out", icon=":material/logout:", on_click=log_out)
+        st.caption("When you close or reload the page, you are logged out. Your things stay saved.")
+
+
+# show_library_row  (RABBANIA)
+# What goes in:  one line of History or Saved, a name for its buttons, the function that
+#                removes it, and what the user said about the answer ("right", "wrong", None).
+# What comes out: nothing. It draws the line. A click on the question searches it again.
+# Tiny example:  show_library_row(row, "history-0", library.remove_from_history, "wrong")
+def show_library_row(row, key, remove, feedback):
+    kind, decision = ("yes", "Duplicate") if row["is_duplicate"] else ("no", "Not a duplicate")
+    note = f' <span class="note">(you said: {feedback})</span>' if feedback else ""
+    with st.container(key=f"line-{key}", horizontal=True, vertical_alignment="center"):
+        with st.container(gap=None):
+            if st.button(plain_label(row["question"]), key=f"open-{key}", type="tertiary",
+                         help="Search this question again"):
+                use_example(row["question"])
+                st.switch_page(make_pages()["Find"][0])
+            st.html(f'<p class="line-match">{html.escape(row["best_match"])}{note}</p>')
+        st.html(f'<span class="match-score">{row["score"]:.3f}</span>', width="content")
+        st.html(f'<span class="decision {kind}">{decision}</span>', width="content")
+        st.button(":material/close:", key=f"remove-{key}", type="tertiary", help="Remove",
+                  on_click=use_library, args=(remove, row))
+
+
+# show_history_page
+# What goes in:  nothing.
+# What comes out: nothing. It draws the History page: the old searches, in groups by day.
+def show_history_page():
+    show_header().markdown("The questions you searched before.", text_alignment="center")
+    if not os.path.exists(db.DEFAULT_DB_PATH):
+        st.error(NO_QUESTIONS_MESSAGE)
+        return
+    rows = use_library(library.load_history)
+    feedback = use_library(library.load_feedback)
+    with st.container(border=True, key="card-history"):
+        st.header("History", anchor=False)
+        if get_settings()["history"] == "Off":
+            st.caption("History is off, so new searches are not saved. You can turn it on in Settings.")
+        if not rows:
+            st.write("Nothing here yet. Search a question, and you will find it here.")
+        last_day = None
+        for number, row in enumerate(rows[:HISTORY_TO_SHOW]):
+            if library.day_name(row["time"]) != last_day:
+                last_day = library.day_name(row["time"])
+                st.caption(last_day)
+            show_library_row(row, f"history-{number}", library.remove_from_history,
+                             feedback.get((row["question"], row["best_match"])))
+        if len(rows) > HISTORY_TO_SHOW:
+            st.caption(f"These are your newest {HISTORY_TO_SHOW} searches of {len(rows)}.")
+
+
+# show_saved_page
+# What goes in:  nothing.
+# What comes out: nothing. It draws the Saved page: the answers that the user saved.
+def show_saved_page():
+    show_header().markdown("The answers you want to keep.", text_alignment="center")
+    if not os.path.exists(db.DEFAULT_DB_PATH):
+        st.error(NO_QUESTIONS_MESSAGE)
+        return
+    rows = use_library(library.load_saved)
+    feedback = use_library(library.load_feedback)
+    with st.container(border=True, key="card-saved"):
+        st.header("Saved", anchor=False)
+        if not rows:
+            st.write("Nothing here yet. Click **Save** under an answer, and you will find it here.")
+        for number, row in enumerate(rows):
+            show_library_row(row, f"saved-{number}", library.remove_saved,
+                             feedback.get((row["question"], row["best_match"])))
 
 
 # show_how_it_works
@@ -801,7 +1358,7 @@ def show_how_it_works(question_count):
 # What goes in:  nothing.
 # What comes out: nothing. It draws the Search page from top to bottom.
 def show_search_page():
-    header = show_header("Search")
+    header = show_header()
 
     data = load_data_or_explain()
     if data is None:
@@ -818,6 +1375,7 @@ def show_search_page():
     if problem:
         st.warning(problem)
         return
+    show_did_you_mean(text)
 
     # The answer and "More matches" go at the top, but we only know them after scoring.
     # So we keep two empty places here, and fill them later.
@@ -830,18 +1388,29 @@ def show_search_page():
                                                     load_idf(db.DEFAULT_DB_PATH), answer_place,
                                                     duplicates_place)
     if top_results:
+        remember_search(text.strip(), top_results[0]["text"], evidence_list[0])
         with matches_place:
             show_matches(top_results, evidence_list)
 
 
 # main
 # What goes in:  nothing.
-# What comes out: nothing. It loads our look (style.css) and draws the page that the
-#                 user picked in the menu.
+# What comes out: nothing. It loads our look (style.css and the user's settings). First it
+#                 shows only the Log in page. After that, it draws the side panel and the page
+#                 that the user picked.
 def main():
-    st.set_page_config(page_title="Duplicate Question Finder", page_icon="🎀")
+    # The number is the width of the side panel. On a phone, the panel starts closed.
+    st.set_page_config(page_title="Duplicate Question Finder", page_icon="🎀",
+                       initial_sidebar_state=230)
+    st.html(f"<style>{settings_css(get_settings())}</style>")
     st.html(STYLE_FILE)
-    st.navigation(make_pages(), position="hidden").run()     # we draw our own menu
+    groups = make_pages()
+    page = st.navigation(groups, position="hidden")     # we draw our own menu
+    if must_log_in():
+        show_login_page()                # for every address, so nobody can skip the login
+        return
+    show_side_panel(groups, page)
+    page.run()
 
 
 main()

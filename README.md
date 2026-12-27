@@ -45,14 +45,21 @@ This is checked automatically by `tests/test_ranker.py` and `tests/test_trigram.
 ## Project layout
 
 ```
-app.py                   Streamlit app: three pages: Search (the answer and its evidence), Compare
-                         (which of two questions is closer) and Evaluation
-style.css                the look of the header, the marked words, the cards and the list
+app.py                   Streamlit app: a side panel and eight pages: Search (the answer and its
+                         evidence), Compare (which of two questions is closer), Step by step
+                         (every number of the method), History, Saved, Evaluation, Settings,
+                         Log in
+style.css                the look of the side panel, the header, the marked words and the cards
 logo.svg                 the logo (two speech bubbles that overlap)
-.streamlit/config.toml   the colours and text sizes of the app
+.streamlit/config.toml   the start colours of the parts that Streamlit draws
 requirements.txt         pinned packages: pandas, streamlit, pytest
 src/db.py                SQLite helpers (tables: questions, import_stats, holdout_pairs,
-                         evaluation_results)
+                         evaluation_results, app_settings, history, saved_results, feedback,
+                         users)
+src/library.py           saves the history, the saved answers and right / wrong
+src/login.py             accounts with scrambled (hashed) passwords
+src/spelling.py          "Did you mean...?": counts letter changes and suggests a word
+src/settings.py          the choices on the Settings page and the three colours
 src/import_data.py       load the Kaggle CSV, clean, count accepted/skipped, save to SQLite
 src/trigram_index.py     make trigrams, build the inverted index, find candidates
 src/tfidf.py             tokenise, IDF, TF, TF-IDF vectors
@@ -62,7 +69,7 @@ eval/test_cases.csv      56 unseen labelled pairs (never used for tuning)
 eval/tune.py             chooses the threshold and weight on other labelled pairs
 eval/evaluate.py         baseline vs our method: precision, recall, F1
 eval/results.md          scores, two mistakes with why, improvements
-tests/                   173 pytest tests (normal inputs, edge cases, persistence)
+tests/                   323 pytest tests (normal inputs, edge cases, persistence)
 docs/explain_*.md        plain-English explanation of each feature
 AI_USE.md                log of how we used AI and how we checked its work
 data/                    put questions.csv here; data/questions.db is made by the import
@@ -113,7 +120,7 @@ python -m pip install -r requirements.txt
 python -m pytest
 ```
 
-You should see `173 passed`. The tests do not need the Kaggle file.
+You should see `323 passed`. The tests do not need the Kaggle file.
 
 **Then:** download the dataset, import it, and run the app (the next three sections, in order).
 
@@ -176,12 +183,24 @@ Run the import first (see above), then:
 python -m streamlit run app.py
 ```
 
-Your browser opens the page. Type a question and click **Search**, or click one of the examples.
+Your browser opens the **Log in** page. Click **Continue as guest** (no account needed), or create an
+account. Then the Search page opens. Type a question and click **Search**, or click one of the examples.
 The best match and the decision are at the top, and the evidence is in the three cards below.
 Click **Show all ...** in a card to open its tables.
 
-The **Compare** page (menu at the top) already has our example in the boxes: "reset my password"
+If a word looks like a spelling mistake, the app asks **Did you mean...?** Try "How can I lose weihgt
+fastt?" and click the suggestion: the score goes from 0.745 to 0.919.
+
+The **Compare** page (side panel on the left) already has our example in the boxes: "reset my password"
 is closer to "change my password" (0.615) than to "reset my router" (0.513).
+The **Step by step** page follows one question through the whole method: words, pieces, candidates,
+TF-IDF weights, the two scores, and the decision.
+Under an answer you can click **Save**, **Right** or **Wrong**. The **History** and **Saved** pages keep
+your searches and answers in SQLite, so they are still there after a restart.
+With an account you get your own history, saved answers and settings. If you reload the page, you are
+logged out, but everything stays saved. This is a small login for a school project, so do not use a real password.
+On the **Settings** page you can change the colour, the text size and the number of results. Your
+choices are saved in SQLite (table `app_settings`). They never change a score or a decision.
 The first start takes a few seconds, because the app builds the trigram index.
 Press Ctrl+C in the terminal to stop the app.
 
@@ -203,7 +222,7 @@ This scores the 56 unseen pairs in `eval/test_cases.csv` (28 duplicates, 28 not)
 and prints precision, recall and F1 for each, followed by the pairs our method got wrong.
 The scores are also **saved in SQLite** (table `evaluation_results` in `data/questions.db`),
 so they survive a restart: start the app and click **Evaluation**
-in the menu at the top.
+in the side panel.
 
 | Method | Precision | Recall | F1 |
 |---|---|---|---|

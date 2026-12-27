@@ -1,6 +1,7 @@
 /* The look of app.py that Streamlit has no setting for: the header, the marked words, the
    cards and the list. st.container(key="header") gets the class "st-key-header".
-   The main colours are in .streamlit/config.toml. */
+   var(--main) is a colour with a name. The real colours are in src/settings.py, so the
+   Settings page can change them. */
 
 /* The header is a baby pink band with small white hearts. The band itself is in ::before,
    because it must be as wide as the window. */
@@ -10,7 +11,7 @@
 .st-key-header {
     position: relative;
     isolation: isolate;
-    padding: 1.25rem 0 2.75rem;
+    padding: 3rem 0 2.75rem;
     margin-bottom: 1rem;
 }
 .st-key-header::before {
@@ -22,26 +23,56 @@
     left: 50%;
     width: 100vw;
     transform: translateX(-50%);
-    background: #FFD1DC url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='90'%3E%3Cg fill='%23FFFFFF' fill-opacity='.55'%3E%3Cpath id='a' d='M20 26C13 20.5 11.500 17 13.500 13.800C15.300 11 18.700 11.500 20 14.300C21.300 11.500 24.700 11 26.500 13.800C28.500 17 27 20.500 20 26Z'/%3E%3Cpath d='M80 71C73 65.500 71.500 62 73.500 58.800C75.300 56 78.700 56.500 80 59.300C81.300 56.500 84.700 56 86.500 58.800C88.500 62 87 65.500 80 71Z'/%3E%3C/g%3E%3C/svg%3E") center top;
+    background: var(--band) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='90'%3E%3Cg fill='%23FFFFFF' fill-opacity='.55'%3E%3Cpath id='a' d='M20 26C13 20.5 11.500 17 13.500 13.800C15.300 11 18.700 11.500 20 14.300C21.300 11.500 24.700 11 26.500 13.800C28.500 17 27 20.500 20 26Z'/%3E%3Cpath d='M80 71C73 65.500 71.500 62 73.500 58.800C75.300 56 78.700 56.500 80 59.300C81.300 56.500 84.700 56 86.500 58.800C88.500 62 87 65.500 80 71Z'/%3E%3C/g%3E%3C/svg%3E") center top;
 }
 
 /* The logo, the big project name, and dark pink text (easy to read on baby pink). */
 /* No "full screen" button on the logo. */
 .st-key-header [data-testid="stElementToolbar"] { display: none; }
 .st-key-header h1 {
-    color: #8A1C4A;
+    color: var(--dark);
     font-size: clamp(2.1rem, 8vw, 3.25rem);
     letter-spacing: -0.02em;
     line-height: 1.1;
     padding: 0 0 0.75rem;
 }
-.st-key-header [data-testid="stMarkdownContainer"] p { color: #8A1C4A; }
+.st-key-header [data-testid="stMarkdownContainer"] p { color: var(--dark); }
 
-/* The menu: the open page is a dark pink button. */
-.st-key-menu a { border-radius: 999px; padding: 0.35rem 1.1rem; background: transparent; }
-.st-key-menu a:hover { background: #FFF5F8; }
-.st-key-menu .st-key-open-page a { background: #C2326F; }
-.st-key-header .st-key-open-page a p { color: #FFFFFF; }
+/* The side panel. The open page is a dark button. */
+[data-testid="stSidebar"] { background: var(--band); border-right: 1px solid var(--mid); }
+[data-testid="stSidebar"] a { border-radius: 999px; padding: 0.4rem 0.9rem; background: transparent; }
+[data-testid="stSidebar"] a:hover { background: var(--page); }
+[data-testid="stSidebar"] a p, [data-testid="stSidebar"] a span { color: var(--dark); }
+[data-testid="stSidebar"] .st-key-open-page a { background: var(--main); }
+[data-testid="stSidebar"] .st-key-open-page a p,
+[data-testid="stSidebar"] .st-key-open-page a span { color: #FFFFFF; }
+[data-testid="stSidebar"] .menu-group { margin: 0.75rem 0 0 0.9rem; font-size: 0.875rem; color: var(--dark); }
+[data-testid="stSidebar"] .menu-title { margin: 0 0 0 0.9rem; font-size: 1.25rem; font-weight: 600; color: var(--dark); }
+[data-testid="stSidebarHeader"] { height: 2.75rem; margin-bottom: 0; padding-top: 0.75rem; }
+.st-key-menu-bottom { border-top: 1px solid var(--mid); margin-top: 0.75rem; padding-top: 0.75rem; }
+/* The small button that opens the panel again must work, although the bar around it does not. */
+[data-testid="stHeader"] button { pointer-events: auto; }
+
+/* Parts that Streamlit draws itself. Here they follow the colour from the Settings page. */
+[data-testid="stApp"], [data-testid="stApp"] h2, [data-testid="stApp"] h3 { color: var(--text); }
+[class*="st-key-card-"], [data-testid="stExpander"] details { border-color: var(--line); }
+[role="radio"][aria-checked="false"] { border-color: var(--line) !important; }
+[role="radio"][aria-checked="true"] {
+    background: var(--pale) !important;
+    border-color: var(--main) !important;
+    color: var(--dark) !important;
+}
+[data-testid^="stBaseButton-primary"] { background: var(--main); border-color: var(--main); }
+[data-testid^="stBaseButton-primary"]:hover { background: var(--dark); border-color: var(--dark); }
+[data-testid="stSelectbox"] .react-aria-ComboBox > div { background: var(--page); border-color: var(--line); }
+[data-testid="stCode"] pre { background: var(--page); }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"], [data-testid="stAlertContentSuccess"]) {
+    background: var(--pale);
+    color: var(--dark);
+}
+.stMarkdownColoredBackground { background: var(--other-pale) !important; color: var(--other-dark) !important; }
+.st-key-answer-yes h3 [role="img"] { color: var(--main); }
+.st-key-answer-no h3 [role="img"] { color: var(--other); }
 
 /* The search box: one white bar with the text and the button inside. */
 .st-key-header [data-testid="stForm"] {
@@ -53,45 +84,56 @@
     background: #FFFFFF;
     border-color: transparent;
 }
-.st-key-header [data-testid="stTextInputRootElement"]:focus-within { border-color: #C2326F; }
+.st-key-header [data-testid="stTextInputRootElement"]:focus-within { border-color: var(--main); }
 .st-key-header input { background: #FFFFFF; font-size: 1.05rem; }
 .st-key-header [data-testid="InputInstructions"] { display: none; }
 .st-key-header [data-testid="stForm"] button p { color: #FFFFFF; }
 
 /* The example buttons: light and round, with a thin line around them. */
 .st-key-examples button {
-    background: #FFF5F8;
-    border-color: #E79ABB;
+    background: var(--page);
+    border-color: var(--mid);
     border-radius: 999px;
 }
 .st-key-examples button:hover, .st-key-examples button:focus-visible {
     background: #FFFFFF;
-    border-color: #C2326F;
+    border-color: var(--main);
 }
+
+/* "Did you mean...?" is a button that looks like a message box. */
+.st-key-did-you-mean button, .st-key-did-you-mean button * { justify-content: flex-start; text-align: left; }
+.st-key-did-you-mean button > div { width: 100%; }
+.st-key-did-you-mean button {
+    padding: 0.75rem 1rem;
+    background: var(--other-pale);
+    border-color: transparent;
+}
+.st-key-did-you-mean button:hover, .st-key-did-you-mean button:focus-visible { border-color: var(--other); }
+.st-key-did-you-mean button p { font-size: 1rem; color: var(--other-dark); overflow-wrap: anywhere; }
 
 /* The two questions side by side. Pink = the same word, purple = a different word.
    Purple words also have a line under them, for people who cannot see the colours well. */
 mark { border-radius: 4px; padding: 0.05rem 0.3rem; }
-mark.same { background: #FFE4EE; color: #8A1C4A; }
-mark.different { background: #ECE6FB; color: #4B2E83; border-bottom: 2px solid #7C5CC4; }
+mark.same { background: var(--pale); color: var(--dark); }
+mark.different { background: var(--other-pale); color: var(--other-dark); border-bottom: 2px solid var(--other); }
 .question { font-size: 1.15rem; line-height: 1.9; margin: 0; overflow-wrap: anywhere; }
-.legend { font-size: 0.875rem; line-height: 2; margin: 0; color: #7A5A68; }
+.legend { font-size: 0.875rem; line-height: 2; margin: 0; color: var(--grey); }
 
-.question-label { font-size: 0.875rem; margin: 0; color: #7A5A68; }
+.question-label { font-size: 0.875rem; margin: 0; color: var(--grey); }
 
 /* The score ring: pink as far as the score, and a black mark at our threshold. */
 .ring {
-    --colour: #C2326F;
+    --colour: var(--main);
     position: relative;
     width: 8rem;
     height: 8rem;
     margin: 0 auto;
     border-radius: 50%;
-    background: conic-gradient(var(--colour) var(--fill), #F3CFDD 0);
+    background: conic-gradient(var(--colour) var(--fill), var(--line) 0);
     display: grid;
     place-items: center;
 }
-.ring.no { --colour: #7C5CC4; }
+.ring.no { --colour: var(--other); }
 .ring::before { content: ""; position: absolute; inset: 0.65rem; border-radius: 50%; background: #FFFFFF; }
 .ring-number { position: relative; font-size: 1.6rem; font-weight: 600; }
 .ring-line { position: absolute; inset: 0; }
@@ -102,40 +144,40 @@ mark.different { background: #ECE6FB; color: #4B2E83; border-bottom: 2px solid #
     top: -0.2rem;
     width: 3px;
     height: 1.05rem;
-    background: #3D2430;
+    background: var(--text);
 }
-.ring-text { font-size: 0.875rem; text-align: center; color: #7A5A68; margin: 0.5rem 0 0; }
+.ring-text { font-size: 0.875rem; text-align: center; color: var(--grey); margin: 0.5rem 0 0; }
 
 /* Big numbers with a small label. They look the same as st.metric. */
 .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1rem; }
 .number-label { display: block; font-size: 0.875rem; line-height: 1.8; }
 .number-value { display: block; font-size: 1.6rem; font-weight: 600; line-height: 1.35; }
-.number:last-child .number-value { color: #C2326F; }
+.number:last-child .number-value { color: var(--main); }
 .helped { margin: 1rem 0 0; line-height: 2; }
 .pieces { font-family: monospace; font-size: 0.875rem; overflow-wrap: anywhere; }
 
 /* The start page: three small cards. */
 h2.how { font-size: 1.25rem; padding: 0 0 1rem; }
 .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
-.step { background: #FFFFFF; border: 1px solid #F3CFDD; border-radius: 20px; padding: 1.25rem; }
+.step { background: #FFFFFF; border: 1px solid var(--line); border-radius: 20px; padding: 1.25rem; }
 .step h3 { font-size: 1rem; margin: 0; padding: 0.75rem 0 0.25rem; }
-.step p { font-size: 0.875rem; color: #7A5A68; margin: 0 0 1rem; }
+.step p { font-size: 0.875rem; color: var(--grey); margin: 0 0 1rem; }
 .step-number {
     display: grid;
     place-items: center;
     width: 2rem;
     height: 2rem;
     border-radius: 50%;
-    background: #FFE4EE;
-    color: #8A1C4A;
+    background: var(--pale);
+    color: var(--dark);
     font-weight: 600;
 }
 
 /* The cards: white boxes on a light page. Every card has a key that starts with "card-". */
-[data-testid="stApp"] { background: #FFF5F8; }
+[data-testid="stApp"] { background: var(--page); }
 [class*="st-key-card-"] { background: #FFFFFF; border-radius: 20px; padding: 1.5rem; }
 [class*="st-key-card-"] h2 { font-size: 1.25rem; padding: 0 0 0.5rem; }
-[class*="st-key-card-closer-"] { border: 2px solid #C2326F; }
+[class*="st-key-card-closer-"] { border: 2px solid var(--main); }
 [class*="st-key-card-"] [data-testid="stMetricValue"] { font-size: 1.6rem; font-weight: 600; }
 
 /* One line of the calculation: the words on the left, the number on the right. */
@@ -144,7 +186,7 @@ h2.how { font-size: 1.25rem; padding: 0 0 1rem; }
     justify-content: space-between;
     gap: 1rem;
     padding: 0.55rem 0;
-    border-top: 1px solid #F6E1EA;
+    border-top: 1px solid var(--soft);
 }
 
 /* One line of "More matches": rank, question, bar, score, decision. */
@@ -154,24 +196,24 @@ h2.how { font-size: 1.25rem; padding: 0 0 1rem; }
     gap: 0.75rem;
     align-items: center;
     padding: 0.8rem 0;
-    border-top: 1px solid #F6E1EA;
+    border-top: 1px solid var(--soft);
 }
-.match .rank { color: #7A5A68; }
+.match .rank { color: var(--grey); }
 .match-question { overflow-wrap: anywhere; }
 .match-score { font-weight: 600; }
-.bar { position: relative; display: block; height: 0.5rem; border-radius: 4px; background: #F6E1EA; }
-.fill { display: block; height: 100%; border-radius: 4px; background: #C2326F; }
-.bar.no .fill { background: #7C5CC4; }
-.line { position: absolute; top: -0.3rem; width: 2px; height: 1.1rem; background: #3D2430; }
+.bar { position: relative; display: block; height: 0.5rem; border-radius: 4px; background: var(--soft); }
+.fill { display: block; height: 100%; border-radius: 4px; background: var(--main); }
+.bar.no .fill { background: var(--other); }
+.line { position: absolute; top: -0.3rem; width: 2px; height: 1.1rem; background: var(--text); }
 .decision {
     border-radius: 8px;
     padding: 0.15rem 0.5rem;
     font-size: 0.875rem;
     text-align: center;
-    background: #FFE4EE;
-    color: #8A1C4A;
+    background: var(--pale);
+    color: var(--dark);
 }
-.decision.no { background: #ECE6FB; color: #4B2E83; }
+.decision.no { background: var(--other-pale); color: var(--other-dark); }
 
 /* One line on the Evaluation page: method, bar, F1 score. Our method has the dark bar. */
 .method {
@@ -180,21 +222,72 @@ h2.how { font-size: 1.25rem; padding: 0 0 1rem; }
     gap: 0.75rem;
     align-items: center;
     padding: 0.8rem 0;
-    border-top: 1px solid #F6E1EA;
+    border-top: 1px solid var(--soft);
 }
 .method.ours { font-weight: 600; }
-.method.other .fill { background: #E79ABB; }
+.method.other .fill { background: var(--mid); }
+
+/* The buttons under the answer. */
+.st-key-answer-buttons { margin-top: 0.5rem; }
+.st-key-answer-buttons button { border-radius: 999px; }
+[data-testid="stBaseButton-secondary"]:hover { border-color: var(--main); color: var(--main); }
+
+/* One line on the History page and the Saved page. The question is a button without a box. */
+[class*="st-key-line-"] { border-top: 1px solid var(--soft); padding-top: 0.6rem; }
+[class*="st-key-open-"] button { justify-content: flex-start; padding: 0; min-height: 1.75rem; }
+[class*="st-key-open-"] button p { font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+[class*="st-key-open-"] button:hover p, [class*="st-key-remove-"] button:hover { color: var(--main); }
+.line-match { margin: 0; font-size: 0.875rem; color: var(--grey); overflow-wrap: anywhere; }
+.note { color: var(--other-dark); }
+
+/* The Step by step page: big numbered cards with an arrow between them. */
+.big-steps { display: grid; gap: 2.25rem; }
+.big-step {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 1rem;
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 1.25rem 1.5rem;
+}
+.big-step:nth-child(6) { border: 2px solid var(--main); }
+.big-step:not(:last-child)::after {
+    content: "\2193";
+    position: absolute;
+    bottom: -2.1rem;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 1.25rem;
+    color: var(--main);
+}
+.big-step h2 { font-size: 1.15rem; margin: 0; padding: 0.2rem 0 0.25rem; }
+.step-text { margin: 0 0 0.75rem; color: var(--grey); overflow-wrap: anywhere; }
+.step-text strong { color: var(--main); font-size: 1.25rem; }
+.big-step mark { display: inline-block; margin: 0 0.25rem 0.25rem 0; }
+.step-decision { margin: 1rem 0 0; }
+.scroll { overflow-x: auto; }
+.big-step table { width: 100%; border-collapse: collapse; }
+.big-step th, .big-step td { padding: 0.45rem 0.5rem; border-top: 1px solid var(--soft); text-align: right; }
+.big-step th { border-top: 0; font-size: 0.875rem; font-weight: 400; color: var(--grey); white-space: nowrap; }
+.big-step th:first-child, .big-step td:first-child { text-align: left; padding-left: 0; }
+.scores td:last-child { font-weight: 600; }
+.scores td:first-child { white-space: nowrap; }
 
 /* The Compare page: three white boxes in the header, and two cards. */
 .st-key-compare-form { max-width: 40rem; margin: 0 auto; }
 .st-key-header .st-key-compare-form [data-testid="stForm"] { background: transparent; padding: 0; }
-.compare-top { display: flex; justify-content: space-between; min-height: 1.8rem; color: #7A5A68; }
+.compare-top { display: flex; justify-content: space-between; min-height: 1.8rem; color: var(--grey); }
 .compare-score { font-size: 2.1rem; font-weight: 600; line-height: 1.3; margin: 0.25rem 0 0.75rem; }
 .sum.first { margin-top: 1.25rem; }
 p.pieces { margin: 0; line-height: 1.8; }
 
 /* On a small screen (a phone), the bar goes under the question. */
 @media (max-width: 640px) {
+    .big-step { grid-template-columns: minmax(0, 1fr); padding: 1rem; gap: 0.5rem; }
+    .big-step th, .big-step td { font-size: 0.8rem; padding: 0.45rem 0.25rem; }
     .match { grid-template-columns: 1.5rem minmax(0, 1fr) 3rem; }
     .match .rank { grid-row: 1; }
     .match-question { grid-column: 2 / 4; }

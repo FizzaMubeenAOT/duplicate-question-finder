@@ -185,7 +185,7 @@ The baseline has no threshold or weight, so SQLite stores `NULL` there (Python's
 ### Worked example
 1. Run `python -m eval.evaluate`. The last lines say:
    `Saved to data\questions.db (table evaluation_results), so the app can show them.`
-2. Start the app and click **Evaluation** in the menu at the top (no search needed). It shows the 3 methods with precision, recall, F1 and "Last run".
+2. Start the app and click **Evaluation** in the side panel (no search needed). It shows the 3 methods with precision, recall, F1 and "Last run".
 3. Stop the app (Ctrl+C) and start it again: the page still shows them, because the app
    **reads them from the database file** every time, not from memory.
 
