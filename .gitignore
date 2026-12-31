@@ -233,3 +233,7 @@ data/*
 *.db
 *.sqlite
 *.sqlite3
+
+# Demo video: tools and output (too big for Git)
+video/tools/
+video/out/

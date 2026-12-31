@@ -356,3 +356,37 @@ Every time we use AI help, we add an entry here.
   16,891 matches, 500 candidates. Ran python -m eval.evaluate on my laptop: F1 0.000
   (exact match), 0.740 (TF-IDF only), 0.719 (ours), the same as eval/results.md, and it
   printed "Saved to data\questions.db".
+
+## 2026-12-27 — Fizza & Rabbania — Team demo video (with captions)
+- What we asked AI: Make the team demonstration video of our app running. AI wrote the captions
+  script (we read it first) and a small robot that runs our real app in a browser and records the
+  screen, then added the captions. The first version had an AI voice-over; we asked AI to remove it
+  because it sounded fake, and to make the video shorter (now 3 min 29 s, no sound). We also asked
+  AI to add a "Who built what" card and to name the builder in the captions. Every number in
+  the video comes from our real app and database. Our two webcam videos are recorded by us and
+  are not made by AI.
+- Files changed: video/demo_script.md, video/cards.html, video/make_captions.py, video/record.js,
+  video/build.js, video/README.md, .gitignore (the video tools and the finished video are not in Git)
+- How we verified: Fizza watched the first version and asked for changes (no voice, faster, and who
+  built what). AI ran these checks for us: it looked at pictures from the finished video (1920 x 1080,
+  3 min 29 s), compared the numbers in the captions with the app, and ran python -m pytest: 323 passed.
+
+## 2026-12-31 — Fizza — Script for my own video
+- What we asked AI: Write a 3 to 3½ minute script for my own webcam video (presentation style,
+  recorded on my phone): a short summary of the project, then my parts (data import, trigram index,
+  input checks, test cases and tests), with a cue card. The numbers come from our import report,
+  database and tests.
+- Files changed: docs/video_script_fizza.md
+- How we verified: Fizza then recorded her own video; it is 3 min 15 s long. AI ran these
+  checks for us: it compared the numbers with docs/explain_trigram.md, the import report and the
+  database, and counted the tests in Fizza's three test files with pytest: 54 (the script first said 36).
+
+## 2026-12-31 — Fizza — Project report (Word)
+- What we asked AI: Write a report of the whole project as a Word file, following the pattern of our
+  earlier UIT assignment (cover page with logo, table of contents, purpose, numbered chapters, tables,
+  references). AI took every number from our own files (README, eval/results.md, docs/explain_*.md)
+  and from the database, and checked the worked examples by running our code.
+- Files changed: docs/Duplicate_Question_Finder_Report.pdf (new; made from our Word file)
+- How we verified: AI ran these checks for us on 2026-12-31: the import counts are the same as in the
+  database, the worked examples give the same scores when our code runs (0.677, 0.615 and 0.513), and
+  python -m pytest: 323 passed. It also looked at all 14 pages of the PDF.
